@@ -2,8 +2,8 @@
 
 Internal console for operating the MicoPay cash network: find a user or an operation, understand why an agent cannot operate, and compare MicoPay's records with the on-chain escrow.
 
-> **Status:** Architecture and design. There is no application code yet.
-> **Network:** the MicoPay backend currently runs on Stellar Testnet.
+> **Status:** Frontend base with synthetic data. The `/api/admin` backend is not built yet.
+> **Network:** the MicoPay backend runs on Stellar Mainnet and keeps older Testnet operations; the console shows each network separately.
 > **Custody:** the console has no power over user funds and never acts on behalf of a user or agent.
 
 ## Who it is for
@@ -35,12 +35,21 @@ Read the [public plan](docs/PLAN.md).
 
 ## Setup and tests
 
-There is nothing to run yet. This section will be completed with the first application code.
+Requires Node 22.
+
+```bash
+npm install
+npm run dev        # http://localhost:5174, synthetic data
+npm test
+npm run build
+```
+
+By default the app runs on synthetic data (`VITE_API_MODE=mock`). To use a local backend, see [docs/API.md](docs/API.md), which is also the contract the backend implements.
 
 ## Known limitations
 
-- Nothing is implemented or deployed.
-- The console depends on API work in MicoPay Protocol that does not exist yet.
+- Only the frontend exists, with synthetic data. Nothing is deployed.
+- Sign-in, the `/api/admin` routes, and on-chain reads depend on work in MicoPay Protocol that does not exist yet.
 
 ## Security
 
@@ -48,4 +57,4 @@ Do not disclose vulnerabilities in public issues. Report them privately to [eric
 
 ## Important notice
 
-This repository is a design document, not a financial service, an investment product, or a promise of availability.
+This repository is an internal tool in development, not a financial service, an investment product, or a promise of availability.
