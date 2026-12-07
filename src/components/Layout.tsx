@@ -1,6 +1,7 @@
 import { useState, type FormEvent } from 'react';
 import { NavLink, Outlet, useNavigate } from 'react-router-dom';
 import { api, apiMode } from '../api';
+import { pendingSections } from '../api/client';
 import { useAsync, useNetwork, useWithNetwork } from '../lib/hooks';
 import { Segmented } from './ui';
 
@@ -17,6 +18,9 @@ export function Layout() {
     if (q.trim()) navigate(withNet(`/buscar?q=${encodeURIComponent(q.trim())}`));
   };
 
+  const soon = (section: string) =>
+    apiMode === 'http' && pendingSections.has(section) ? <span className="soon">pronto</span> : null;
+
   const pending = cases.status === 'ok' ? cases.data.items.length : null;
 
   return (
@@ -24,13 +28,13 @@ export function Layout() {
       <aside className="side">
         <div className="logo">MicoPay</div>
         <nav aria-label="Principal">
-          <NavLink to={withNet('/personas')}>Personas</NavLink>
+          <NavLink to={withNet('/personas')}>Personas{soon('personas')}</NavLink>
           <NavLink to={withNet('/operaciones')}>Operaciones</NavLink>
           <NavLink to={withNet('/por-atender')}>
-            Por atender {pending ? <span className="badge">{pending}</span> : null}
+            Por atender {pending ? <span className="badge">{pending}</span> : null}{soon('por-atender')}
           </NavLink>
           <NavLink to={withNet('/agentes')}>Agentes</NavLink>
-          <NavLink to={withNet('/actividad')}>Actividad</NavLink>
+          <NavLink to={withNet('/actividad')}>Actividad{soon('actividad')}</NavLink>
         </nav>
         {apiMode === 'mock' && <p className="mock-note">Datos sintéticos</p>}
       </aside>
