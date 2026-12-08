@@ -27,6 +27,7 @@ button { font: inherit; cursor: pointer; }
 .side nav a { display: flex; align-items: center; padding: 12px 24px; color: var(--papel); font-weight: 600; font-size: 16px; text-decoration: none; }
 .side nav a.active { background: var(--papel); color: var(--tinta); font-weight: 800; }
 .badge { margin-left: auto; background: var(--naranja); color: #fff; font-size: 12px; padding: 1px 8px; }
+.soon { margin-left: auto; font-size: 11px; padding: 1px 6px; border: 1px solid currentColor; opacity: .6; text-transform: uppercase; letter-spacing: .04em; }
 .mock-note { margin-top: auto; padding: 0 24px; font-size: 12px; opacity: 0.8; }
 
 .main { flex: 1; min-width: 0; display: flex; flex-direction: column; }
