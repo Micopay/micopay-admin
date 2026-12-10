@@ -11,6 +11,7 @@ const actionText: Record<string, string> = {
   'search.performed': 'buscó',
   'case.taken': 'tomó el caso de',
   'case.closed': 'cerró el caso de',
+  'staff.linked': 'entró por primera vez a la consola',
 };
 
 export function ActivityPage() {
