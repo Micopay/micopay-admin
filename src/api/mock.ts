@@ -69,7 +69,7 @@ function user(p: Partial<MockUser> & Pick<MockUser, 'id' | 'username'>): MockUse
     stellarAddress: fakeG(p.username),
     provider: { available: null, pausedUntil: null, areaLabel: null, pendingRequirements: [] },
     kyc: { didit: { level: 1, status: 'approved', verifiedAt: day(2) }, etherfuse: { status: null, updatedAt: null } },
-    tradeCount: 0,
+    tradeCount: { public: 0, testnet: 0 },
     attention: { public: 0, testnet: 0 },
     lat: null,
     lng: null,
@@ -173,7 +173,10 @@ const applyFilter = (list: T[], filter: TradeFilter) =>
 
 for (const u of users) {
   const mine = trades.filter((x) => x.clientId === u.id || x.agentId === u.id);
-  u.tradeCount = mine.length;
+  u.tradeCount = {
+    public: mine.filter((x) => x.network === 'public').length,
+    testnet: mine.filter((x) => x.network === 'testnet').length,
+  };
   u.attention = {
     public: mine.filter((x) => x.network === 'public' && needsAttention(x)).length,
     testnet: mine.filter((x) => x.network === 'testnet' && needsAttention(x)).length,

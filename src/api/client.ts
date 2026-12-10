@@ -71,33 +71,28 @@ async function request<T>(path: string, init?: RequestInit): Promise<T> {
   return (await res.json()) as T;
 }
 
-/**
- * Partes que el backend todavía no tiene (A5–A10). Responden aquí con un aviso,
- * sin llamar al servidor; al conectar cada una, se cambia por su `request`.
- */
-function notYet(what: string): () => Promise<never> {
-  return () => Promise.reject(new ApiError(501, `${what} todavía no está conectado al backend.`));
-}
-
-/** Secciones de la navegación que aún no tienen datos reales. */
-export const pendingSections = new Set(['personas', 'por-atender', 'actividad']);
+/** Secciones de la navegación que aún no tienen datos reales (hoy, ninguna). */
+export const pendingSections = new Set<string>();
 
 /** Implementación real: el Worker reenvía /api/admin al backend. */
 export const httpApi: AdminApi = {
   me: () => request('/me'),
-  search: notYet('La búsqueda'),
-  listUsers: notYet('El directorio de personas'),
-  getUser: notYet('La ficha de la persona'),
-  listUserTrades: notYet('Las operaciones de la persona'),
+  search: (q) => request(`/search${qs({ q })}`),
+  listUsers: ({ q, cursor }) => request(`/users${qs({ q, cursor })}`),
+  getUser: (id) => request(`/users/${encodeURIComponent(id)}`),
+  listUserTrades: (id, { network, filter, cursor }) =>
+    request(`/users/${encodeURIComponent(id)}/trades${qs({ network, filter, cursor })}`),
   listTrades: ({ network, filter, cursor }) => request(`/trades${qs({ network, filter, cursor })}`),
   getTrade: (id) => request(`/trades/${encodeURIComponent(id)}`),
-  listCases: notYet('Por atender'),
-  takeCase: notYet('Tomar un caso'),
-  closeCase: notYet('Cerrar un caso'),
+  listCases: ({ network, kind, status, cursor }) => request(`/cases${qs({ network, kind, status, cursor })}`),
+  takeCase: (id) => request(`/cases/${encodeURIComponent(id)}/take`, { method: 'POST', body: '{}' }),
+  closeCase: (id, reason, note) =>
+    request(`/cases/${encodeURIComponent(id)}/close`, { method: 'POST', body: JSON.stringify({ reason, note }) }),
   listAgents: ({ network, cursor }) => request(`/agents${qs({ network, cursor })}`),
   agentMap: ({ network }) => request(`/agents/map${qs({ network })}`),
   getReadiness: (userId, network) => request(`/agents/${encodeURIComponent(userId)}/readiness${qs({ network })}`),
-  listNotes: notYet('Las notas'),
-  addNote: notYet('Las notas'),
-  listActivity: notYet('La actividad'),
+  listNotes: (userId) => request(`/users/${encodeURIComponent(userId)}/notes`),
+  addNote: (userId, text) =>
+    request(`/users/${encodeURIComponent(userId)}/notes`, { method: 'POST', body: JSON.stringify({ text }) }),
+  listActivity: ({ userId, cursor }) => request(`/activity${qs({ userId, cursor })}`),
 };

@@ -13,6 +13,8 @@ Los datos sintéticos de [`src/api/mock.ts`](../src/api/mock.ts) son ejemplos v�
 - **Fechas:** ISO 8601 en UTC.
 - **Errores:** `{ "message": "texto para el operador" }` con el código HTTP correcto. Un fallo de Stellar no es un `500` de toda la respuesta: el campo afectado vuelve con `null` y la vista dice «No verificable».
 - **Sin caché:** `Cache-Control: no-store` en todas las respuestas.
+- **Escrituras:** los `POST` solo se aceptan con el `Origin` exacto de la consola (`https://admin.micopay.com.mx`); si no, `403`. El Worker reenvía esa cabecera.
+- **Lecturas registradas:** abrir una ficha, abrir una operación y buscar dejan un evento en Actividad. De una búsqueda se guarda el tipo y el número de resultados, nunca el texto.
 
 ## Rutas
 
@@ -21,11 +23,11 @@ Los datos sintéticos de [`src/api/mock.ts`](../src/api/mock.ts) son ejemplos v�
 | `GET /me` | `Me` | Nombre y permisos del operador |
 | `GET /search?q=` | `SearchResult` | Busca por ID de usuario, username, nombre del negocio, nombre real, teléfono, dirección Stellar o ID exacto de operación. Personas y operaciones por separado. Teléfono: el servidor normaliza el número, prueba las variantes con y sin lada (`+52`, `52`, 10 dígitos), las convierte en huella con el mismo SHA-256 de la app y las compara con `phone_hash`; así encuentra también a quien solo tiene huella |
 | `GET /users?q=&cursor=` | `Page<UserSummary>` | Directorio |
-| `GET /users/:id` | `UserDetail` | `attention` cuenta por red las operaciones que piden atención |
+| `GET /users/:id` | `UserDetail` | `tradeCount` y `attention` cuentan por red: todas las operaciones y las que piden atención |
 | `GET /users/:id/trades?network=&filter=&cursor=` | `Page<TradeSummary>` | `filter`: `all`, `open` (pending, locked, revealing) o `attention` |
 | `GET /trades?network=&filter=&cursor=` | `Page<TradeSummary>` | `network=unverified` devuelve las operaciones sin red acreditada |
 | `GET /trades/:id` | `TradeDetail` | Estado en MicoPay y en Stellar, fuente y fecha de la lectura, funciones del contrato, constancia y reclamo |
-| `GET /cases?network=&kind=&status=&cursor=` | `Page<CaseItem>` | Discrepancias, disputas, reclamos y constancias. `status`: `open` (sin tomar), `in_progress` o `closed`; sin el parámetro, los que no están cerrados |
+| `GET /cases?network=&kind=&status=` | `Page<CaseItem>` | Discrepancias, disputas, reclamos y constancias. `status`: `open` (sin tomar), `in_progress` o `closed`; sin el parámetro, los que no están cerrados. Hasta 50, en una sola página (`nextCursor` siempre `null`) |
 | `POST /cases/:id/take` | `CaseItem` | El operador toma el caso. `409` si ya está cerrado |
 | `POST /cases/:id/close` | `CaseItem` | Cuerpo `{ "reason": "resolved_with_person" \| "resolved_on_chain" \| "not_applicable", "note": "..." }`, nota obligatoria. `409` si `canClose` es `false` (p. ej. MicoPay y Stellar siguen sin coincidir) |
 | `GET /agents?network=&cursor=` | `Page<AgentSummary>` | Agentes con su veredicto |

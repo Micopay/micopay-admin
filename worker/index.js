@@ -17,7 +17,8 @@ const ROUTES = [
   /^\/api\/admin\/activity$/,
 ];
 
-const FORWARD_HEADERS = ['accept', 'content-type', 'cf-access-jwt-assertion'];
+// `origin`: el backend solo acepta escrituras con el origen de la consola.
+const FORWARD_HEADERS = ['accept', 'content-type', 'cf-access-jwt-assertion', 'origin'];
 
 function json(status, message) {
   return new Response(JSON.stringify({ message }), {
