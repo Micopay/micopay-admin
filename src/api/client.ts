@@ -72,7 +72,7 @@ async function request<T>(path: string, init?: RequestInit): Promise<T> {
 }
 
 /**
- * Partes que el backend todavía no tiene (A5–A10). Responden aquí con un aviso,
+ * Partes que el backend todavía no tiene (A6, A7, A10, B5). Responden aquí con un aviso,
  * sin llamar al servidor; al conectar cada una, se cambia por su `request`.
  */
 function notYet(what: string): () => Promise<never> {
@@ -80,15 +80,16 @@ function notYet(what: string): () => Promise<never> {
 }
 
 /** Secciones de la navegación que aún no tienen datos reales. */
-export const pendingSections = new Set(['personas', 'por-atender', 'actividad']);
+export const pendingSections = new Set(['por-atender', 'actividad']);
 
 /** Implementación real: el Worker reenvía /api/admin al backend. */
 export const httpApi: AdminApi = {
   me: () => request('/me'),
-  search: notYet('La búsqueda'),
-  listUsers: notYet('El directorio de personas'),
-  getUser: notYet('La ficha de la persona'),
-  listUserTrades: notYet('Las operaciones de la persona'),
+  search: (q) => request(`/search${qs({ q })}`),
+  listUsers: ({ q, cursor }) => request(`/users${qs({ q, cursor })}`),
+  getUser: (id) => request(`/users/${encodeURIComponent(id)}`),
+  listUserTrades: (id, { network, filter, cursor }) =>
+    request(`/users/${encodeURIComponent(id)}/trades${qs({ network, filter, cursor })}`),
   listTrades: ({ network, filter, cursor }) => request(`/trades${qs({ network, filter, cursor })}`),
   getTrade: (id) => request(`/trades/${encodeURIComponent(id)}`),
   listCases: notYet('Por atender'),

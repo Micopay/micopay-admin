@@ -21,7 +21,7 @@ Los datos sintéticos de [`src/api/mock.ts`](../src/api/mock.ts) son ejemplos v�
 | `GET /me` | `Me` | Nombre y permisos del operador |
 | `GET /search?q=` | `SearchResult` | Busca por ID de usuario, username, nombre del negocio, nombre real, teléfono, dirección Stellar o ID exacto de operación. Personas y operaciones por separado. Teléfono: el servidor normaliza el número, prueba las variantes con y sin lada (`+52`, `52`, 10 dígitos), las convierte en huella con el mismo SHA-256 de la app y las compara con `phone_hash`; así encuentra también a quien solo tiene huella |
 | `GET /users?q=&cursor=` | `Page<UserSummary>` | Directorio |
-| `GET /users/:id` | `UserDetail` | `attention` cuenta por red las operaciones que piden atención |
+| `GET /users/:id` | `UserDetail` | `tradeCount` y `attention` cuentan por red: todas las operaciones y las que piden atención |
 | `GET /users/:id/trades?network=&filter=&cursor=` | `Page<TradeSummary>` | `filter`: `all`, `open` (pending, locked, revealing) o `attention` |
 | `GET /trades?network=&filter=&cursor=` | `Page<TradeSummary>` | `network=unverified` devuelve las operaciones sin red acreditada |
 | `GET /trades/:id` | `TradeDetail` | Estado en MicoPay y en Stellar, fuente y fecha de la lectura, funciones del contrato, constancia y reclamo |

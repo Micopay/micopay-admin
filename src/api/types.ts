@@ -66,7 +66,8 @@ export interface UserDetail extends UserSummary {
     pendingRequirements: string[];
   };
   kyc: KycState;
-  tradeCount: number;
+  /** Operaciones por red. */
+  tradeCount: Record<Network, number>;
   /** Operaciones que requieren atención, por red. */
   attention: Record<Network, number>;
 }

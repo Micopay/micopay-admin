@@ -33,7 +33,7 @@ function Person({ user }: { user: UserDetail }) {
           <h1 className="name">{name}</h1>
           <p className="muted">
             {user.legalName && <strong className="ink">{user.legalName} · </strong>}
-            @{user.username} · {providerText[user.providerStatus]} desde {fmtDate(user.createdAt)} · {user.tradeCount} operaciones
+            @{user.username} · {providerText[user.providerStatus]} desde {fmtDate(user.createdAt)} · {user.tradeCount[network]} operaciones en {network === 'testnet' ? 'testnet' : 'mainnet'}
           </p>
         </div>
         <a className="btn" href={`${explorerBase(network)}/account/${user.stellarAddress}`} target="_blank" rel="noreferrer">
