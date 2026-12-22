@@ -5,15 +5,14 @@ import 'leaflet/dist/leaflet.css';
 import { api, type AgentMapPoint, type Verdict } from '../api';
 import { Empty, Loader, Panel, Segmented, VerdictBadge } from '../components/ui';
 import { networkLabel, verdictLabel } from '../lib/format';
-import { useAsync, useNetwork, useWithNetwork } from '../lib/hooks';
+import { useAsync, useNetwork } from '../lib/hooks';
 
 const COLORS: Record<Verdict, string> = { ready: '#3F9A6A', blocked: '#C53C0A', unverifiable: '#E8B931' };
 // Centro de la CDMX; el mapa se ajusta a los puntos cuando los hay.
 const CENTER: [number, number] = [19.41, -99.15];
 
 export function AgentsPage() {
-  const [network] = useNetwork();
-  const withNet = useWithNetwork();
+  const network = useNetwork();
   const [view, setView] = useState<'map' | 'list'>('map');
   const [only, setOnly] = useState<Verdict | 'all'>('all');
   const points = useAsync(() => api.agentMap({ network }), [network]);
@@ -58,7 +57,7 @@ export function AgentsPage() {
                         <br />
                         {a.headline}
                         <br />
-                        <Link to={withNet(`/personas/${a.userId}`)}>Ver veredicto y ficha</Link>
+                        <Link to={`/personas/${a.userId}`}>Ver veredicto y ficha</Link>
                       </Popup>
                     </CircleMarker>
                   ))}
@@ -85,14 +84,13 @@ export function AgentsPage() {
 }
 
 function AgentList({ agents }: { agents: AgentMapPoint[] }) {
-  const withNet = useWithNetwork();
   return (
     <table className="table">
       <tbody>
         {agents.map((a) => (
           <tr key={a.userId}>
             <td>
-              <Link to={withNet(`/personas/${a.userId}`)} className="strong">{a.displayName ?? `@${a.username}`}</Link>
+              <Link to={`/personas/${a.userId}`} className="strong">{a.displayName ?? `@${a.username}`}</Link>
               <small className="muted"> {a.areaLabel ?? ''}</small>
             </td>
             <td><VerdictBadge verdict={a.verdict} text={a.headline} /></td>

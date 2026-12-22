@@ -18,6 +18,8 @@ export interface Me {
   email: string;
   /** MVP: permisos fijos de consulta y notas. */
   permissions: Array<'read' | 'notes'>;
+  /** T7: la red de esta consola, la del backend que la atiende. No se elige. */
+  network: Network;
 }
 
 // ── Personas ───────────────────────────────────────────────────────────────

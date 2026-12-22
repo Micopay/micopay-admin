@@ -12,5 +12,11 @@
   // Solo el hostname protegido por Access: sin workers.dev ni URLs de vista previa.
   "workers_dev": false,
   "preview_urls": false,
-  "routes": [{ "pattern": "admin.micopay.com.mx", "custom_domain": true }]
+  "routes": [{ "pattern": "admin.micopay.com.mx", "custom_domain": true }],
+  // Backend al que reenvía /api/admin (worker/index.js solo acepta mainnet o
+  // testnet). `vars` no se hereda: una consola de testnet necesita su propio
+  // entorno con API_ORIGIN https://api-testnet.micopay.app y, OJO, sus propias
+  // `routes` (esas sí se heredan y apuntarían a admin.micopay.com.mx). El
+  // hostname de testnet está pendiente de decisión.
+  "vars": { "API_ORIGIN": "https://api.micopay.app" }
 }

@@ -3,7 +3,7 @@ import { api, type AccountState, type ProviderStatus, type UserSummary } from '.
 import { Dot, Empty, Loader, Panel, TradeTable, type Tone } from '../components/ui';
 import { Copy } from '../components/Copy';
 import { fmtDate, short } from '../lib/format';
-import { useAsync, useWithNetwork } from '../lib/hooks';
+import { useAsync } from '../lib/hooks';
 
 export function accountText(a: AccountState): { tone: Tone; text: string } {
   if (a.deleted) return { tone: 'muted', text: 'Cuenta borrada' };
@@ -26,7 +26,6 @@ export function PhoneText({ phone, onFile }: { phone: string | null; onFile: boo
 }
 
 function UserTable({ users }: { users: UserSummary[] }) {
-  const withNet = useWithNetwork();
   if (users.length === 0) return <Empty>Ninguna persona coincide.</Empty>;
   return (
     <table className="table">
@@ -45,7 +44,7 @@ function UserTable({ users }: { users: UserSummary[] }) {
           return (
             <tr key={u.id}>
               <td>
-                <Link to={withNet(`/personas/${u.id}`)} className="strong">
+                <Link to={`/personas/${u.id}`} className="strong">
                   {u.displayName ?? `@${u.username}`}
                 </Link>
                 <small className="muted block">

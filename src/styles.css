@@ -35,6 +35,8 @@ button { font: inherit; cursor: pointer; }
 .top { display: flex; align-items: center; gap: 20px; padding: 16px 32px; }
 .search { flex: 1; max-width: 620px; }
 .search input { width: 100%; background: var(--blanco); border: 3px solid var(--tinta); padding: 11px 14px; font: inherit; }
+.net-label { font-weight: 800; text-transform: uppercase; letter-spacing: .04em; border: 3px solid var(--tinta); padding: 6px 12px; background: var(--blanco); }
+.is-testnet .net-label { background: var(--testnet); color: #fff; }
 .me { margin-left: auto; display: flex; align-items: center; gap: 10px; font-weight: 600; }
 .avatar { width: 34px; height: 34px; background: var(--naranja); color: #fff; border: 2px solid var(--tinta); display: flex; align-items: center; justify-content: center; font-weight: 800; }
 .content { padding: 8px 32px 40px; }

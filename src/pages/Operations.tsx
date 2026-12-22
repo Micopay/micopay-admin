@@ -3,16 +3,20 @@ import { Link, useParams } from 'react-router-dom';
 import { api, type TradeDetail, type TradeFilter } from '../api';
 import { Dot, Loader, Panel, Segmented, TradeState, TradeTable } from '../components/ui';
 import { chainLabel, explorerBase, flowLabel, fmtAgo, fmtAmount, fmtDateTime, networkLabel, short, statusLabel } from '../lib/format';
-import { useAsync, useNetwork, useWithNetwork } from '../lib/hooks';
+import { useAsync, useNetwork } from '../lib/hooks';
 
 export function OperationsPage() {
-  const [network] = useNetwork();
+  const network = useNetwork();
   const [filter, setFilter] = useState<TradeFilter>('all');
   const [unverified, setUnverified] = useState(false);
   const scope = unverified ? 'unverified' : network;
   const trades = useAsync(() => api.listTrades({ network: scope, filter }), [scope, filter]);
-  const orphans = useAsync(() => api.listTrades({ network: 'unverified', filter: 'all' }), []);
-  const orphanCount = orphans.status === 'ok' ? orphans.data.items.length : 0;
+  // Las antiguas sin red solo existen en mainnet; testnet ni las pide.
+  const orphans = useAsync(
+    () => (network === 'public' ? api.listTrades({ network: 'unverified', filter: 'all' }) : Promise.resolve(null)),
+    [network],
+  );
+  const orphanCount = orphans.status === 'ok' && orphans.data ? orphans.data.items.length : 0;
 
   return (
     <>
@@ -61,7 +65,6 @@ const gapText = {
 const causeText = { decline: 'El agente o cliente la rechazó', timeout: 'Venció el plazo', unknown: 'Causa desconocida' } as const;
 
 function Operation({ trade }: { trade: TradeDetail }) {
-  const withNet = useWithNetwork();
   const net = trade.network;
   return (
     <div className="stack">
@@ -71,10 +74,10 @@ function Operation({ trade }: { trade: TradeDetail }) {
           {flowLabel[trade.flow]} de {fmtAmount(trade.amount, trade.asset)}
         </h1>
         <p className="muted">
-          Cliente <Link to={withNet(`/personas/${trade.client.id}`)}>@{trade.client.username}</Link>
+          Cliente <Link to={`/personas/${trade.client.id}`}>@{trade.client.username}</Link>
           {trade.agent && (
             <>
-              {' '}· Agente <Link to={withNet(`/personas/${trade.agent.id}`)}>@{trade.agent.username}</Link>
+              {' '}· Agente <Link to={`/personas/${trade.agent.id}`}>@{trade.agent.username}</Link>
             </>
           )}{' '}
           · {fmtDateTime(trade.createdAt)}

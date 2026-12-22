@@ -7,6 +7,7 @@ import type {
   AgentMapPoint,
   AgentReadiness,
   CaseItem,
+  Me,
   Network,
   Note,
   TradeDetail,
@@ -217,7 +218,11 @@ const cases: CaseItem[] = [
     summary: 'Disputa abierta por el cliente', since: day(2), ...caseBase },
 ];
 
-const me = { id: 's-eric', name: 'Eric', email: 'operador@example.com', permissions: ['read', 'notes'] as Array<'read' | 'notes'> };
+// Con VITE_MOCK_NETWORK=testnet el modo de prueba se ve como la consola de testnet.
+const me: Me = {
+  id: 's-eric', name: 'Eric', email: 'operador@example.com', permissions: ['read', 'notes'],
+  network: import.meta.env.VITE_MOCK_NETWORK === 'testnet' ? 'testnet' : 'public',
+};
 
 const notes: Note[] = [
   { id: 'n-1', userId: 'u-lupita', author: { id: 's-anna', name: 'Anna' }, createdAt: day(29, 17),

@@ -3,7 +3,7 @@ import { Link, useParams } from 'react-router-dom';
 import { api, type AgentReadiness, type Network, type TradeFilter, type UserDetail } from '../api';
 import { Dot, Empty, Loader, Panel, Segmented, TradeTable, VerdictBadge, verdictTone } from '../components/ui';
 import { explorerBase, flowLabel, fmtDate, fmtDateTime, fmtDateYear } from '../lib/format';
-import { useAsync, useNetwork, useWithNetwork, type AsyncState } from '../lib/hooks';
+import { useAsync, useNetwork, type AsyncState } from '../lib/hooks';
 import { Copy } from '../components/Copy';
 import { accountText, PhoneText, providerText } from './People';
 
@@ -17,7 +17,7 @@ export function PersonPage() {
 }
 
 function Person({ user }: { user: UserDetail }) {
-  const [network] = useNetwork();
+  const network = useNetwork();
   const [filter, setFilter] = useState<TradeFilter>('all');
   const isAgent = user.providerStatus !== 'none';
   const name = user.displayName ?? `@${user.username}`;
@@ -237,7 +237,6 @@ function DiditText({ user }: { user: UserDetail }) {
 
 /** Disputas abiertas de la red elegida, donde la persona es compradora o vendedora. */
 function OpenDisputes({ user, network }: { user: UserDetail; network: Network }) {
-  const withNet = useWithNetwork();
   const here = user.openDisputes.filter((d) => d.network === network);
   const elsewhere = user.openDisputes.length - here.length;
   const other = network === 'testnet' ? 'mainnet' : 'testnet';
@@ -249,7 +248,7 @@ function OpenDisputes({ user, network }: { user: UserDetail; network: Network })
         <ul className="notes">
           {here.map((d) => (
             <li key={d.id}>
-              <Link to={withNet(`/operaciones/${d.tradeId}`)} className="strong">{d.reason ?? 'Disputa abierta'}</Link>
+              <Link to={`/operaciones/${d.tradeId}`} className="strong">{d.reason ?? 'Disputa abierta'}</Link>
               <small>
                 {d.role === 'buyer' ? 'Es quien compra' : 'Es quien vende'} ·{' '}
                 {d.openedByThisPerson === null ? 'no se sabe quién la abrió' : d.openedByThisPerson ? 'la abrió esta persona' : 'la abrió la otra parte'} ·{' '}

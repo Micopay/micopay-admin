@@ -2,39 +2,39 @@ import { useState, type FormEvent } from 'react';
 import { NavLink, Outlet, useNavigate } from 'react-router-dom';
 import { api, apiMode } from '../api';
 import { pendingSections } from '../api/client';
-import { useAsync, useNetwork, useWithNetwork } from '../lib/hooks';
-import { Segmented } from './ui';
+import { networkLabel } from '../lib/format';
+import { SessionContext, useAsync } from '../lib/hooks';
 
 export function Layout() {
-  const [network, setNetwork] = useNetwork();
-  const withNet = useWithNetwork();
   const navigate = useNavigate();
   const [q, setQ] = useState('');
+  // T7: la red de la consola la dice el backend en /me; sin /me no hay pantallas.
   const me = useAsync(() => api.me(), []);
-  const cases = useAsync(() => api.listCases({ network }), [network]);
+  const network = me.status === 'ok' ? me.data.network : null;
+  const cases = useAsync(() => (network ? api.listCases({ network }) : Promise.resolve(null)), [network]);
 
   const onSearch = (e: FormEvent) => {
     e.preventDefault();
-    if (q.trim()) navigate(withNet(`/buscar?q=${encodeURIComponent(q.trim())}`));
+    if (q.trim()) navigate(`/buscar?q=${encodeURIComponent(q.trim())}`);
   };
 
   const soon = (section: string) =>
     apiMode === 'http' && pendingSections.has(section) ? <span className="soon">pronto</span> : null;
 
-  const pending = cases.status === 'ok' ? cases.data.items.length : null;
+  const pending = cases.status === 'ok' && cases.data ? cases.data.items.length : null;
 
   return (
     <div className={`shell ${network === 'testnet' ? 'is-testnet' : ''}`}>
       <aside className="side">
         <div className="logo">MicoPay</div>
         <nav aria-label="Principal">
-          <NavLink to={withNet('/personas')}>Personas{soon('personas')}</NavLink>
-          <NavLink to={withNet('/operaciones')}>Operaciones</NavLink>
-          <NavLink to={withNet('/por-atender')}>
+          <NavLink to="/personas">Personas{soon('personas')}</NavLink>
+          <NavLink to="/operaciones">Operaciones</NavLink>
+          <NavLink to="/por-atender">
             Por atender {pending ? <span className="badge">{pending}</span> : null}{soon('por-atender')}
           </NavLink>
-          <NavLink to={withNet('/agentes')}>Agentes</NavLink>
-          <NavLink to={withNet('/actividad')}>Actividad{soon('actividad')}</NavLink>
+          <NavLink to="/agentes">Agentes</NavLink>
+          <NavLink to="/actividad">Actividad{soon('actividad')}</NavLink>
         </nav>
         {apiMode === 'mock' && <p className="mock-note">Datos sintéticos</p>}
       </aside>
@@ -49,15 +49,7 @@ export function Layout() {
               onChange={(e) => setQ(e.target.value)}
             />
           </form>
-          <Segmented
-            label="Red"
-            value={network}
-            onChange={setNetwork}
-            options={[
-              { value: 'public', label: 'Mainnet' },
-              { value: 'testnet', label: 'Testnet' },
-            ]}
-          />
+          {network && <span className="net-label" title="La red de esta consola. La otra red tiene su propia consola.">{networkLabel(network)}</span>}
           <div className="me">
             <span className="avatar" aria-hidden="true">
               {me.status === 'ok' ? me.data.name[0] : '·'}
@@ -66,7 +58,15 @@ export function Layout() {
           </div>
         </header>
         <main className="content">
-          <Outlet />
+          {me.status === 'ok' ? (
+            <SessionContext.Provider value={me.data}>
+              <Outlet />
+            </SessionContext.Provider>
+          ) : me.status === 'error' ? (
+            <p className="pad error">No se pudo abrir tu sesión: {me.error.message}</p>
+          ) : (
+            <p className="pad muted">Cargando…</p>
+          )}
         </main>
       </div>
     </div>

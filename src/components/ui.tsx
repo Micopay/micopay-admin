@@ -3,7 +3,6 @@ import { Link } from 'react-router-dom';
 import type { AsyncState } from '../lib/hooks';
 import type { TradeSummary, Verdict } from '../api';
 import { chainLabel, flowLabel, fmtAmount, fmtDate, networkLabel, statusLabel, verdictLabel } from '../lib/format';
-import { useWithNetwork } from '../lib/hooks';
 
 export type Tone = 'ok' | 'warn' | 'bad' | 'muted';
 
@@ -78,7 +77,6 @@ export function TradeState({ trade }: { trade: TradeSummary }) {
 }
 
 export function TradeTable({ trades, perspective }: { trades: TradeSummary[]; perspective?: string }) {
-  const withNet = useWithNetwork();
   if (trades.length === 0) return <Empty>No hay operaciones con este filtro.</Empty>;
   return (
     <table className="table">
@@ -97,7 +95,7 @@ export function TradeTable({ trades, perspective }: { trades: TradeSummary[]; pe
           return (
             <tr key={tr.id}>
               <td>
-                <Link to={withNet(`/operaciones/${tr.id}`)} className="strong">
+                <Link to={`/operaciones/${tr.id}`} className="strong">
                   {flowLabel[tr.flow]}
                 </Link>
                 {tr.network === null && <span className="tag">{networkLabel(null)}</span>}

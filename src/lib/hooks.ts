@@ -1,6 +1,5 @@
-import { useCallback, useEffect, useState } from 'react';
-import { useSearchParams } from 'react-router-dom';
-import type { Network } from '../api';
+import { createContext, useCallback, useContext, useEffect, useState } from 'react';
+import type { Me, Network } from '../api';
 
 export type AsyncState<T> =
   | { status: 'loading' }
@@ -26,25 +25,19 @@ export function useAsync<T>(fn: () => Promise<T>, deps: unknown[]): AsyncState<T
   return { ...state, reload };
 }
 
-/** Red seleccionada. Vive en la URL (?red=testnet) para que un enlace abra la misma vista. */
-export function useNetwork(): [Network, (n: Network) => void] {
-  const [params, setParams] = useSearchParams();
-  const network: Network = params.get('red') === 'testnet' ? 'testnet' : 'public';
-  const set = useCallback(
-    (n: Network) =>
-      setParams((p) => {
-        const next = new URLSearchParams(p);
-        if (n === 'testnet') next.set('red', 'testnet');
-        else next.delete('red');
-        return next;
-      }),
-    [setParams],
-  );
-  return [network, set];
+/** Quién opera y en qué red. Layout lo carga de /me antes de mostrar cualquier pantalla. */
+export const SessionContext = createContext<Me | null>(null);
+
+export function useMe(): Me {
+  const me = useContext(SessionContext);
+  if (!me) throw new Error('Sin sesión');
+  return me;
 }
 
-/** Conserva ?red= al navegar entre pantallas. */
-export function useWithNetwork() {
-  const [network] = useNetwork();
-  return (path: string) => (network === 'testnet' ? `${path}${path.includes('?') ? '&' : '?'}red=testnet` : path);
+/**
+ * Red de esta consola (T7): la del backend que la atiende, no una elección.
+ * Mainnet y testnet son consolas separadas, cada una con su hostname.
+ */
+export function useNetwork(): Network {
+  return useMe().network;
 }
