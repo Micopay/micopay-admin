@@ -144,11 +144,33 @@ export interface TradeSummary {
   createdAt: string;
 }
 
+export type TxKind = 'lock' | 'release' | 'refund' | 'decline' | 'report';
+
+/**
+ * Una transacción de la operación. `source` es de dónde salió el hash, aparte
+ * de `chain.source` (de dónde salió el estado). Con solo el evento del
+ * contrato no hay hora (`at` null) y se dice el ledger.
+ */
+export interface TxLink {
+  kind: TxKind;
+  hash: string;
+  at: string | null;
+  ledger: number | null;
+  source: 'db' | 'event' | 'both';
+}
+
+/** Una transacción que debería estar y no tiene hash, y por qué. */
+export interface TxGap {
+  kind: TxKind;
+  reason: 'missing' | 'conflict' | 'ambiguous';
+}
+
 export interface TradeDetail extends TradeSummary {
   contractId: string | null;
   /** Funciones del contrato de esta operación: no todas las instancias son iguales. */
   capabilities: { decline: boolean; reportPaid: boolean };
-  txs: Array<{ kind: 'lock' | 'release' | 'refund' | 'decline' | 'report'; hash: string; at: string }>;
+  txs: TxLink[];
+  txGaps: TxGap[];
   cashHandoff: { at: string } | null;
   claim: { status: string; at: string } | null;
   /** Constancia en cadena (report_paid) y hasta qué ledger protege. */

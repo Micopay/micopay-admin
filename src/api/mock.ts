@@ -11,6 +11,7 @@ import type {
   Note,
   TradeDetail,
   TradeSummary,
+  TxLink,
   UserDetail,
 } from './types';
 
@@ -129,6 +130,7 @@ const t = (p: Partial<T> & Pick<T, 'id' | 'network' | 'flow' | 'asset' | 'amount
   contractId: p.network ? fakeC(`${p.network}${p.asset}`) : null,
   capabilities: { decline: p.network !== null, reportPaid: p.network === 'public' && p.asset === 'XLM' },
   txs: [],
+  txGaps: [],
   cashHandoff: null,
   claim: null,
   paidReport: null,
@@ -138,33 +140,37 @@ const t = (p: Partial<T> & Pick<T, 'id' | 'network' | 'flow' | 'asset' | 'amount
   ...p,
 });
 
+const tx = (kind: TxLink['kind'], hash: string, at: string): TxLink => ({ kind, hash, at, ledger: null, source: 'db' });
+
 const synced = (state: 'Locked' | 'Released' | 'Refunded', at: string) => ({ state, source: 'event' as const, checkedAt: at, matches: true });
 
 const trades: T[] = [
   t({ id: 'tr-1001', network: 'public', flow: 'deposit', asset: 'USDC', amount: '25.00', status: 'locked', clientId: 'u-ana', agentId: 'u-lupita',
     createdAt: day(28), chain: { state: 'Refunded', source: 'rpc', checkedAt: day(30, 18), matches: false }, reviewReason: 'settlement_conflict',
-    refundCause: 'unknown', txs: [{ kind: 'lock', hash: fakeHash('a1'), at: day(28) }] }),
+    refundCause: 'unknown', txs: [tx('lock', fakeHash('a1'), day(28))] }),
   t({ id: 'tr-1002', network: 'public', flow: 'cashout', asset: 'XLM', amount: '500.00', status: 'completed', clientId: 'u-mario', agentId: 'u-lupita',
-    createdAt: day(27), chain: synced('Released', day(27, 13)), txs: [{ kind: 'lock', hash: fakeHash('b1'), at: day(27) }, { kind: 'release', hash: fakeHash('b2'), at: day(27, 13) }] }),
+    createdAt: day(27), chain: synced('Released', day(27, 13)), txs: [tx('lock', fakeHash('b1'), day(27)), { ...tx('release', fakeHash('b2'), day(27, 13)), ledger: 55100230, source: 'both' }] }),
   t({ id: 'tr-1003', network: 'public', flow: 'cashout', asset: 'USDC', amount: '40.00', status: 'completed', clientId: 'u-ana', agentId: 'u-lupita',
-    createdAt: day(25), chain: synced('Released', day(25, 14)), txs: [{ kind: 'lock', hash: fakeHash('c1'), at: day(25) }, { kind: 'release', hash: fakeHash('c2'), at: day(25, 14) }] }),
+    createdAt: day(25), chain: synced('Released', day(25, 14)), txs: [tx('lock', fakeHash('c1'), day(25)), tx('release', fakeHash('c2'), day(25, 14))] }),
   t({ id: 'tr-1004', network: 'public', flow: 'deposit', asset: 'USDC', amount: '15.00', status: 'refunded', clientId: 'u-sofi', agentId: 'u-lupita',
-    createdAt: day(21), chain: synced('Refunded', day(21, 16)), refundCause: 'decline', txs: [{ kind: 'lock', hash: fakeHash('d1'), at: day(21) }, { kind: 'decline', hash: fakeHash('d2'), at: day(21, 16) }] }),
+    createdAt: day(21), chain: synced('Refunded', day(21, 16)), refundCause: 'decline', txs: [tx('lock', fakeHash('d1'), day(21)), tx('decline', fakeHash('d2'), day(21, 16))] }),
   t({ id: 'tr-1005', network: 'public', flow: 'cashout', asset: 'XLM', amount: '300.00', status: 'revealing', clientId: 'u-mario', agentId: 'u-lupita',
     createdAt: day(30, 9), chain: synced('Locked', day(30, 9)), cashHandoff: { at: day(30, 10) },
     paidReport: { ledger: 55120400, protectedUntilLedger: 55137680 }, timeoutLedger: 55125000,
-    txs: [{ kind: 'lock', hash: fakeHash('e1'), at: day(30, 9) }, { kind: 'report', hash: fakeHash('e2'), at: day(30, 10) }] }),
+    txs: [tx('lock', fakeHash('e1'), day(30, 9)), tx('report', fakeHash('e2'), day(30, 10))] }),
   t({ id: 'tr-1006', network: 'public', flow: 'cashout', asset: 'XLM', amount: '120.00', status: 'locked', clientId: 'u-ana', agentId: 'u-donbeto',
     createdAt: day(29), chain: synced('Locked', day(29)), claim: { status: 'open', at: day(29, 15) }, timeoutLedger: 55110000 }),
   t({ id: 'tr-1007', network: 'public', flow: 'deposit', asset: 'XLM', amount: '200.00', status: 'completed', clientId: 'u-mario', agentId: 'u-donbeto',
-    createdAt: day(26), chain: synced('Released', day(26, 13)) }),
+    createdAt: day(26), chain: synced('Released', day(26, 13)),
+    txGaps: [{ kind: 'lock', reason: 'missing' }, { kind: 'release', reason: 'conflict' }] }),
   t({ id: 'tr-1008', network: 'public', flow: 'deposit', asset: 'USDC', amount: '10.00', status: 'pending', clientId: 'u-ana', agentId: 'u-papeleria', createdAt: day(30, 11) }),
   t({ id: 'tr-2001', network: 'testnet', flow: 'cashout', asset: 'USDC', amount: '50.00', status: 'completed', clientId: 'u-ana', agentId: 'u-lupita',
-    createdAt: day(5), chain: synced('Released', day(5, 13)), txs: [{ kind: 'release', hash: fakeHash('f1'), at: day(5, 13) }] }),
+    createdAt: day(5), chain: synced('Released', day(5, 13)), txs: [tx('release', fakeHash('f1'), day(5, 13))] }),
   t({ id: 'tr-2002', network: 'testnet', flow: 'deposit', asset: 'XLM', amount: '100.00', status: 'refunded', clientId: 'u-mario', agentId: 'u-farmacia',
-    createdAt: day(4), chain: synced('Refunded', day(4, 20)), refundCause: 'timeout', txs: [{ kind: 'refund', hash: fakeHash('g1'), at: day(4, 20) }] }),
+    createdAt: day(4), chain: synced('Refunded', day(4, 20)), refundCause: 'timeout', txs: [tx('refund', fakeHash('g1'), day(4, 20))] }),
   t({ id: 'tr-2003', network: 'testnet', flow: 'cashout', asset: 'XLM', amount: '75.00', status: 'locked', clientId: 'u-sofi', agentId: 'u-donbeto',
-    createdAt: day(1), chain: { state: 'Locked', source: 'rpc', checkedAt: day(30, 18), matches: true } }),
+    createdAt: day(1), chain: { state: 'Locked', source: 'rpc', checkedAt: day(30, 18), matches: true },
+    txs: [{ kind: 'lock', hash: fakeHash('h1'), at: null, ledger: 1204551, source: 'event' }] }),
   t({ id: 'tr-0901', network: null, flow: 'cashout', asset: 'XLM', amount: '60.00', status: 'cancelled', clientId: 'u-mario', agentId: 'u-lupita',
     createdAt: '2026-09-12T15:00:00.000Z' }),
   t({ id: 'tr-0902', network: null, flow: 'deposit', asset: 'XLM', amount: '30.00', status: 'locked', clientId: 'u-ana', agentId: 'u-donbeto',
@@ -172,7 +178,7 @@ const trades: T[] = [
 ];
 
 const toSummary = (x: T): TradeSummary => {
-  const { clientId, agentId, contractId: _c, capabilities: _cap, txs: _t, cashHandoff: _h, claim: _cl, paidReport: _p,
+  const { clientId, agentId, contractId: _c, capabilities: _cap, txs: _t, txGaps: _g, cashHandoff: _h, claim: _cl, paidReport: _p,
     refundStartedAt: _r, refundCause: _rc, timeoutLedger: _tl, ...rest } = x;
   return { ...rest, client: ref(clientId), agent: agentId ? ref(agentId) : null };
 };

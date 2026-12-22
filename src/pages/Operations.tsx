@@ -52,6 +52,12 @@ export function OperationPage() {
 }
 
 const txLabel = { lock: 'Bloqueo', release: 'Liberación', refund: 'Reembolso', decline: 'Rechazo', report: 'Constancia de efectivo' } as const;
+const sourceText = { db: 'registrada por la app', event: 'vista en el evento del contrato', both: 'app y evento del contrato' } as const;
+const gapText = {
+  missing: 'Sin hash: ninguna fuente lo tiene',
+  conflict: 'Sin hash: la app y el contrato no coinciden',
+  ambiguous: 'Sin hash: el evento no es claramente de esta operación',
+} as const;
 const causeText = { decline: 'El agente o cliente la rechazó', timeout: 'Venció el plazo', unknown: 'Causa desconocida' } as const;
 
 function Operation({ trade }: { trade: TradeDetail }) {
@@ -118,7 +124,7 @@ function Operation({ trade }: { trade: TradeDetail }) {
       </div>
 
       <Panel title="Movimientos en Stellar">
-        {trade.txs.length === 0 ? (
+        {trade.txs.length === 0 && trade.txGaps.length === 0 ? (
           <p className="muted pad">Sin transacciones registradas.</p>
         ) : (
           <table className="table">
@@ -131,7 +137,18 @@ function Operation({ trade }: { trade: TradeDetail }) {
                       <a href={`${explorerBase(net)}/tx/${tx.hash}`} target="_blank" rel="noreferrer">{short(tx.hash, 8)} ↗</a>
                     ) : short(tx.hash, 8)}
                   </td>
-                  <td className="muted">{fmtDateTime(tx.at)}</td>
+                  <td className="muted">
+                    {tx.at ? fmtDateTime(tx.at) : `ledger ${tx.ledger}`}
+                    <small> · {sourceText[tx.source]}</small>
+                  </td>
+                </tr>
+              ))}
+              {trade.txGaps.map((g) => (
+                <tr key={`gap-${g.kind}`}>
+                  <td className="strong">{txLabel[g.kind]}</td>
+                  <td colSpan={2}>
+                    <span className="status"><Dot tone={g.reason === 'missing' ? 'warn' : 'bad'} />{gapText[g.reason]}</span>
+                  </td>
                 </tr>
               ))}
             </tbody>
