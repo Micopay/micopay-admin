@@ -68,9 +68,11 @@ function user(p: Partial<MockUser> & Pick<MockUser, 'id' | 'username'>): MockUse
     createdAt: day(1),
     stellarAddress: fakeG(p.username),
     provider: { available: null, pausedUntil: null, areaLabel: null, pendingRequirements: [] },
-    kyc: { didit: { level: 1, status: 'approved', verifiedAt: day(2) }, etherfuse: { status: null, updatedAt: null } },
+    kyc: { didit: { level: 1, status: 'approved', verifiedAt: day(2) }, etherfuse: { status: null, updatedAt: null },
+      verified: true, validUntil: '2027-11-02T00:00:00.000Z', agent: { requiredLevel: 1, meetsLevel: true } },
     tradeCount: { public: 0, testnet: 0 },
     attention: { public: 0, testnet: 0 },
+    openDisputes: [],
     lat: null,
     lng: null,
     readiness: null,
@@ -96,8 +98,11 @@ const users: MockUser[] = [
   agent({ id: 'u-baneado', username: 'kiosco_norte', displayName: 'Kiosco Norte', account: { deleted: false, suspended: false, banned: true },
     lat: 19.487, lng: -99.128 }, 'Lindavista', false, { public: readiness('public', 'banned'), testnet: readiness('testnet', 'banned') }),
   user({ id: 'u-ana', username: 'ana_g', legalName: 'Ana García López', phone: '+52 55 4567 8901', phoneOnFile: true, email: 'ana@example.com',  kycSummary: 'Didit nivel 1 · Etherfuse aprobado',
-    kyc: { didit: { level: 1, status: 'approved', verifiedAt: day(4) }, etherfuse: { status: 'approved', updatedAt: day(6) } } }),
-  user({ id: 'u-mario', username: 'mario.r', kycSummary: 'Sin verificar', kyc: { didit: { level: null, status: null, verifiedAt: null }, etherfuse: { status: null, updatedAt: null } } }),
+    kyc: { didit: { level: 1, status: 'approved', verifiedAt: day(4) }, etherfuse: { status: 'approved', updatedAt: day(6) },
+      verified: true, validUntil: '2027-11-04T00:00:00.000Z', agent: { requiredLevel: 1, meetsLevel: true } },
+    openDisputes: [{ id: 'd-1', tradeId: 'tr-1001', network: 'public', reason: 'El agente no entregó el efectivo', openedAt: day(30, 17), role: 'buyer', openedByThisPerson: true }] }),
+  user({ id: 'u-mario', username: 'mario.r', kycSummary: 'Sin verificar', kyc: { didit: { level: null, status: null, verifiedAt: null }, etherfuse: { status: null, updatedAt: null },
+    verified: false, validUntil: null, agent: { requiredLevel: 1, meetsLevel: false } } }),
   user({ id: 'u-sofi', username: 'sofi_23', phoneOnFile: true,  account: { deleted: false, suspended: true, banned: false } }),
   user({ id: 'u-pend', username: 'tlapaleria_mx', displayName: 'Tlapalería MX', providerStatus: 'pending',
     provider: { available: null, pausedUntil: null, areaLabel: 'Iztapalapa', pendingRequirements: ['Aceptar términos de agente', 'Verificar identidad (Didit)'] } }),
@@ -217,7 +222,7 @@ const delay = <V,>(v: V): Promise<V> => new Promise((r) => setTimeout(() => r(st
 const page = <V,>(items: V[]) => delay({ items, nextCursor: null });
 const strip = ({ lat: _a, lng: _b, readiness: _r, ...u }: MockUser): UserDetail => u;
 const summary = (u: MockUser) => {
-  const { email: _e, provider: _p, kyc: _k, tradeCount: _t, attention: _a, ...rest } = strip(u);
+  const { email: _e, provider: _p, kyc: _k, tradeCount: _t, attention: _a, openDisputes: _d, ...rest } = strip(u);
   return rest;
 };
 const digits = (x: string) => x.replace(/\D/g, '').slice(-10);

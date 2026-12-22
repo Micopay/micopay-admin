@@ -1,9 +1,9 @@
 import { useState, type FormEvent } from 'react';
-import { useParams } from 'react-router-dom';
+import { Link, useParams } from 'react-router-dom';
 import { api, type Network, type TradeFilter, type UserDetail } from '../api';
 import { Dot, Empty, Loader, Panel, Segmented, TradeTable, verdictTone } from '../components/ui';
-import { explorerBase, fmtDate, fmtDateTime } from '../lib/format';
-import { useAsync, useNetwork } from '../lib/hooks';
+import { explorerBase, fmtDate, fmtDateTime, fmtDateYear } from '../lib/format';
+import { useAsync, useNetwork, useWithNetwork } from '../lib/hooks';
 import { Copy } from '../components/Copy';
 import { accountText, PhoneText, providerText } from './People';
 
@@ -42,6 +42,8 @@ function Person({ user }: { user: UserDetail }) {
       </div>
 
       <AnswerStrip user={user} network={network} />
+
+      <OpenDisputes user={user} network={network} />
 
       <div className="grid-2">
         <Panel
@@ -85,12 +87,17 @@ function Person({ user }: { user: UserDetail }) {
           </dd>
           <dt>Didit</dt>
           <dd>
-            {user.kyc.didit.level !== null ? `Nivel ${user.kyc.didit.level} · ${user.kyc.didit.status} · ${fmtDate(user.kyc.didit.verifiedAt)}` : 'Sin verificar'}
+            <DiditText user={user} />
           </dd>
           <dt>Etherfuse</dt>
           <dd>{user.kyc.etherfuse.status ? `${user.kyc.etherfuse.status} · ${fmtDate(user.kyc.etherfuse.updatedAt)}` : 'Sin verificar'}</dd>
           {isAgent && (
             <>
+              <dt>Nivel para agente</dt>
+              <dd>
+                Exige nivel {user.kyc.agent.requiredLevel} ·{' '}
+                {user.kyc.agent.meetsLevel ? 'lo cumple' : <strong className="error">no lo cumple</strong>}
+              </dd>
               <dt>Zona</dt>
               <dd>{user.provider.areaLabel ?? '—'}</dd>
               <dt>Disponibilidad</dt>
@@ -140,7 +147,7 @@ function AnswerStrip({ user, network }: { user: UserDetail; network: Network }) 
   }
 
   const accountDetail = [
-    user.kyc.didit.level !== null || user.kyc.etherfuse.status ? 'Identidad verificada.' : 'Identidad sin verificar.',
+    user.kyc.verified ? 'Identidad verificada.' : 'Identidad sin verificar.',
     user.provider.pausedUntil ? `Pausó su disponibilidad hasta el ${fmtDate(user.provider.pausedUntil)}.` : null,
   ].filter(Boolean).join(' ');
 
@@ -151,6 +158,48 @@ function AnswerStrip({ user, network }: { user: UserDetail; network: Network }) 
       <Answer label="Por atender" tone={attention > 0 ? 'bad' : 'ok'} value={attention > 0 ? `${attention} operación${attention > 1 ? 'es' : ''}` : 'Nada'}
         detail={attention > 0 ? 'Filtra «Por atender» para verlas.' : null} />
     </div>
+  );
+}
+
+/** Nivel vigente y, aparte, el último trámite si es otro. */
+function DiditText({ user }: { user: UserDetail }) {
+  const { didit, verified, validUntil } = user.kyc;
+  const current = verified ? `Nivel ${didit.level} vigente hasta el ${fmtDateYear(validUntil)}` : 'Sin nivel vigente';
+  const lastIsOther = didit.status !== null && !(verified && didit.status === 'approved');
+  return (
+    <>
+      {current}
+      {lastIsOther && <span className="muted"> · último trámite: {didit.status}</span>}
+    </>
+  );
+}
+
+/** Disputas abiertas de la red elegida, donde la persona es compradora o vendedora. */
+function OpenDisputes({ user, network }: { user: UserDetail; network: Network }) {
+  const withNet = useWithNetwork();
+  const here = user.openDisputes.filter((d) => d.network === network);
+  const elsewhere = user.openDisputes.length - here.length;
+  const other = network === 'testnet' ? 'mainnet' : 'testnet';
+  return (
+    <Panel title={`Disputas abiertas (${here.length})`}>
+      {here.length === 0 ? (
+        <Empty>Sin disputas abiertas en {network === 'testnet' ? 'testnet' : 'mainnet'}.</Empty>
+      ) : (
+        <ul className="notes">
+          {here.map((d) => (
+            <li key={d.id}>
+              <Link to={withNet(`/operaciones/${d.tradeId}`)} className="strong">{d.reason ?? 'Disputa abierta'}</Link>
+              <small>
+                {d.role === 'buyer' ? 'Es quien compra' : 'Es quien vende'} ·{' '}
+                {d.openedByThisPerson === null ? 'no se sabe quién la abrió' : d.openedByThisPerson ? 'la abrió esta persona' : 'la abrió la otra parte'} ·{' '}
+                {fmtDateTime(d.openedAt)}
+              </small>
+            </li>
+          ))}
+        </ul>
+      )}
+      {elsewhere > 0 && <p className="muted pad">Tiene {elsewhere} más en {other}.</p>}
+    </Panel>
   );
 }
 

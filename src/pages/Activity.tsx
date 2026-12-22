@@ -12,6 +12,9 @@ const actionText: Record<string, string> = {
   'case.taken': 'tomó el caso de',
   'case.closed': 'cerró el caso de',
   'staff.linked': 'entró por primera vez a la consola',
+  'trade.viewed': 'abrió la operación',
+  'agents.viewed': 'abrió la lista de agentes',
+  'agents.map_viewed': 'abrió el mapa de agentes',
 };
 
 export function ActivityPage() {

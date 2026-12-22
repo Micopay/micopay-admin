@@ -51,8 +51,27 @@ export interface UserSummary {
 }
 
 export interface KycState {
+  /** `level`: nivel vigente; `status`: el último trámite, que puede ir aparte. */
   didit: { level: number | null; status: string | null; verifiedAt: string | null };
   etherfuse: { status: string | null; updatedAt: string | null };
+  /** Identidad verificada: nivel de Didit vigente mayor que 0. Etherfuse no cuenta. */
+  verified: boolean;
+  /** Cuándo vence el nivel vigente. */
+  validUntil: string | null;
+  /** Lo que se exige para ser agente. */
+  agent: { requiredLevel: number; meetsLevel: boolean };
+}
+
+/** Disputa abierta de una operación donde la persona es compradora o vendedora. */
+export interface OpenDispute {
+  id: string;
+  tradeId: string;
+  network: Network;
+  reason: string | null;
+  openedAt: string;
+  role: 'buyer' | 'seller';
+  /** La abrió esta persona; null si no se sabe. */
+  openedByThisPerson: boolean | null;
 }
 
 export interface UserDetail extends UserSummary {
@@ -70,6 +89,8 @@ export interface UserDetail extends UserSummary {
   tradeCount: Record<Network, number>;
   /** Operaciones que requieren atención, por red. */
   attention: Record<Network, number>;
+  /** Disputas abiertas, de las dos redes. */
+  openDisputes: OpenDispute[];
 }
 
 export interface SearchResult {

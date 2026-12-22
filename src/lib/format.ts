@@ -35,6 +35,9 @@ const dateTimeFmt = new Intl.DateTimeFormat('es-MX', {
 
 export const fmtDate = (iso: string | null) => (iso ? dateFmt.format(new Date(iso)) : '—');
 export const fmtDateTime = (iso: string | null) => (iso ? dateTimeFmt.format(new Date(iso)) : '—');
+const dateYearFmt = new Intl.DateTimeFormat('es-MX', { day: 'numeric', month: 'short', year: 'numeric', timeZone: 'America/Mexico_City' });
+/** Con año: para fechas que pueden caer en otro año, como un vencimiento. */
+export const fmtDateYear = (iso: string | null) => (iso ? dateYearFmt.format(new Date(iso)) : '—');
 
 export function fmtAgo(iso: string | null): string {
   if (!iso) return 'nunca';
