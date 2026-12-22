@@ -26,13 +26,16 @@ interface MockUser extends UserDetail {
   readiness: Record<Network, AgentReadiness> | null;
 }
 
-function readiness(network: Network, kind: 'ready' | 'no_trustline' | 'no_xlm' | 'rpc_down' | 'banned'): AgentReadiness {
+function readiness(network: Network, kind: 'ready' | 'no_trustline' | 'no_xlm' | 'rpc_down' | 'banned' | 'kyc_expired'): AgentReadiness {
   const base = { network, checkedAt: day(30, 18), xlm: { balance: '12.5', spendable: '10.0', required: '2.1' } };
-  const checks = (trust: boolean | null, xlm: boolean | null) => [
+  const checks = (trust: boolean | null, xlm: boolean | null, kyc = true) => [
+    { key: 'micopay', label: 'Cuenta y alta en MicoPay', ok: kind !== 'banned', detail: kind === 'banned' ? 'Cuenta bloqueada' : null },
+    { key: 'kyc', label: 'Identidad vigente (nivel 1)', ok: kyc, detail: kyc ? null : 'Sin verificación de identidad vigente; se exige nivel 1' },
+    { key: 'profile', label: 'Zona y términos de agente', ok: true, detail: null },
     { key: 'account', label: 'Cuenta activa en la red', ok: xlm === null ? null : true, detail: null },
     { key: 'xlm', label: 'XLM para comisiones', ok: xlm, detail: xlm === false ? 'Tiene 0.8 XLM; necesita 2.1' : null },
     { key: 'trustline', label: 'USDC activado (emisor correcto)', ok: trust, detail: trust === false ? 'No tiene la línea de USDC' : null },
-    { key: 'authorized', label: 'Autorizado por el emisor', ok: trust, detail: null },
+    { key: 'authorized', label: 'Autorizado por el emisor', ok: trust === false ? null : trust, detail: null },
   ];
   switch (kind) {
     case 'ready':
@@ -48,6 +51,9 @@ function readiness(network: Network, kind: 'ready' | 'no_trustline' | 'no_xlm' |
     case 'banned':
       return { ...base, verdict: 'blocked', headline: 'Cuenta bloqueada', action: null, checks: checks(true, true),
         perFlow: { cashout: { verdict: 'blocked', reason: 'Cuenta bloqueada' }, deposit: { verdict: 'blocked', reason: 'Cuenta bloqueada' } } };
+    case 'kyc_expired':
+      return { ...base, verdict: 'blocked', headline: 'Identidad sin verificar o vencida', action: null, checks: checks(true, true, false),
+        perFlow: { cashout: { verdict: 'blocked', reason: 'Identidad sin verificar o vencida' }, deposit: { verdict: 'blocked', reason: 'Identidad sin verificar o vencida' } } };
     case 'rpc_down':
       return { ...base, verdict: 'unverifiable', headline: 'No verificable', action: null, checkedAt: null,
         xlm: { balance: null, spendable: null, required: '2.1' }, checks: checks(null, null),
@@ -95,6 +101,10 @@ const users: MockUser[] = [
     'Centro', true, { public: readiness('public', 'rpc_down'), testnet: readiness('testnet', 'no_trustline') }),
   agent({ id: 'u-cafe', username: 'cafe_tepoz', displayName: 'Café Tepoz', lat: null, lng: null },
     'Tepoztlán', true, { public: readiness('public', 'ready'), testnet: readiness('testnet', 'ready') }),
+  agent({ id: 'u-vencido', username: 'miscelanea_paty', displayName: 'Miscelánea Paty', lat: 19.402, lng: -99.098,
+    kyc: { didit: { level: null, status: 'approved', verifiedAt: null }, etherfuse: { status: null, updatedAt: null },
+      verified: false, validUntil: null, agent: { requiredLevel: 1, meetsLevel: false } } },
+    'Iztacalco', true, { public: readiness('public', 'kyc_expired'), testnet: readiness('testnet', 'kyc_expired') }),
   agent({ id: 'u-baneado', username: 'kiosco_norte', displayName: 'Kiosco Norte', account: { deleted: false, suspended: false, banned: true },
     lat: 19.487, lng: -99.128 }, 'Lindavista', false, { public: readiness('public', 'banned'), testnet: readiness('testnet', 'banned') }),
   user({ id: 'u-ana', username: 'ana_g', legalName: 'Ana García López', phone: '+52 55 4567 8901', phoneOnFile: true, email: 'ana@example.com',  kycSummary: 'Didit nivel 1 · Etherfuse aprobado',

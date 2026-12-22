@@ -58,7 +58,7 @@ export function AgentsPage() {
                         <br />
                         {a.headline}
                         <br />
-                        <Link to={withNet(`/personas/${a.userId}`)}>Abrir ficha</Link>
+                        <Link to={withNet(`/personas/${a.userId}`)}>Ver veredicto y ficha</Link>
                       </Popup>
                     </CircleMarker>
                   ))}

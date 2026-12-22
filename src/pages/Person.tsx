@@ -1,9 +1,9 @@
 import { useState, type FormEvent } from 'react';
 import { Link, useParams } from 'react-router-dom';
-import { api, type Network, type TradeFilter, type UserDetail } from '../api';
-import { Dot, Empty, Loader, Panel, Segmented, TradeTable, verdictTone } from '../components/ui';
-import { explorerBase, fmtDate, fmtDateTime, fmtDateYear } from '../lib/format';
-import { useAsync, useNetwork, useWithNetwork } from '../lib/hooks';
+import { api, type AgentReadiness, type Network, type TradeFilter, type UserDetail } from '../api';
+import { Dot, Empty, Loader, Panel, Segmented, TradeTable, VerdictBadge, verdictTone } from '../components/ui';
+import { explorerBase, flowLabel, fmtDate, fmtDateTime, fmtDateYear } from '../lib/format';
+import { useAsync, useNetwork, useWithNetwork, type AsyncState } from '../lib/hooks';
 import { Copy } from '../components/Copy';
 import { accountText, PhoneText, providerText } from './People';
 
@@ -22,6 +22,12 @@ function Person({ user }: { user: UserDetail }) {
   const isAgent = user.providerStatus !== 'none';
   const name = user.displayName ?? `@${user.username}`;
   const trades = useAsync(() => api.listUserTrades(user.id, { network, filter }), [user.id, network, filter]);
+  // Una sola lectura de Horizon para la tira de respuestas y el panel del veredicto.
+  const isActiveAgent = user.providerStatus === 'active';
+  const readiness = useAsync(
+    () => (isActiveAgent ? api.getReadiness(user.id, network) : Promise.resolve(null)),
+    [user.id, network, isActiveAgent],
+  );
 
   return (
     <div className="stack">
@@ -41,7 +47,9 @@ function Person({ user }: { user: UserDetail }) {
         </a>
       </div>
 
-      <AnswerStrip user={user} network={network} />
+      <AnswerStrip user={user} network={network} readiness={readiness} />
+
+      {isActiveAgent && <ReadinessPanel user={user} network={network} readiness={readiness} />}
 
       <OpenDisputes user={user} network={network} />
 
@@ -114,12 +122,8 @@ function Person({ user }: { user: UserDetail }) {
 }
 
 /** Las tres preguntas que soporte se hace primero. */
-function AnswerStrip({ user, network }: { user: UserDetail; network: Network }) {
+function AnswerStrip({ user, network, readiness }: { user: UserDetail; network: Network; readiness: AsyncState<AgentReadiness | null> }) {
   const isAgent = user.providerStatus === 'active';
-  const readiness = useAsync(
-    () => (isAgent ? api.getReadiness(user.id, network) : Promise.resolve(null)),
-    [user.id, network, isAgent],
-  );
   const acc = accountText(user.account);
   const attention = user.attention[network];
 
@@ -140,9 +144,12 @@ function AnswerStrip({ user, network }: { user: UserDetail; network: Network }) 
   } else {
     const r = readiness.data;
     const blocked = Object.entries(r.perFlow).find(([, f]) => f.verdict !== 'ready');
+    const reason = blocked?.[1].reason ?? null;
+    // Si el motivo repite el titular, se dice qué falta (p. ej. el nivel exigido).
+    const failing = r.checks.find((c) => c.ok === false)?.detail ?? null;
     canOperate = (
       <Answer label="¿Puede operar?" tone={verdictTone(r.verdict)} value={r.headline}
-        detail={r.action ? `Qué debe hacer: ${r.action}.` : blocked?.[1].reason ?? null} />
+        detail={r.action ? `Qué debe hacer: ${r.action}.` : reason !== r.headline ? reason : failing} />
     );
   }
 
@@ -158,6 +165,60 @@ function AnswerStrip({ user, network }: { user: UserDetail; network: Network }) 
       <Answer label="Por atender" tone={attention > 0 ? 'bad' : 'ok'} value={attention > 0 ? `${attention} operación${attention > 1 ? 'es' : ''}` : 'Nada'}
         detail={attention > 0 ? 'Filtra «Por atender» para verlas.' : null} />
     </div>
+  );
+}
+
+/**
+ * Veredicto completo del agente en la red elegida: cada revisión (cuenta,
+ * identidad, alta y wallet), el resultado por flujo, la hora de la lectura y la
+ * wallet en Stellar Expert. Poder operar y estar disponible van por separado.
+ */
+function ReadinessPanel({ user, network, readiness }: { user: UserDetail; network: Network; readiness: AsyncState<AgentReadiness | null> }) {
+  return (
+    <Panel title="Veredicto de agente">
+      <Loader state={readiness}>
+        {(r) => !r ? <Empty>Sin veredicto.</Empty> : (
+          <div>
+            <p className="pad">
+              <VerdictBadge verdict={r.verdict} text={r.headline} />
+              {' · '}{user.provider.available ? 'Disponible' : 'En pausa'}
+              {r.action && <> · <strong>Qué debe hacer:</strong> {r.action}</>}
+            </p>
+            <dl className="facts">
+              {(Object.keys(flowLabel) as Array<keyof typeof flowLabel>).map((f) => (
+                <div key={f} style={{ display: 'contents' }}>
+                  <dt>{flowLabel[f]}</dt>
+                  <dd>
+                    <VerdictBadge verdict={r.perFlow[f].verdict} />
+                    {r.perFlow[f].reason && <span className="muted"> · {r.perFlow[f].reason}</span>}
+                  </dd>
+                </div>
+              ))}
+              {r.checks.map((c) => (
+                <div key={c.key} style={{ display: 'contents' }}>
+                  <dt>{c.label}</dt>
+                  <dd>
+                    <span className="status">
+                      <Dot tone={c.ok === null ? 'warn' : c.ok ? 'ok' : 'bad'} />
+                      {c.ok === null ? 'Sin leer' : c.ok ? 'Sí' : 'No'}
+                    </span>
+                    {c.detail && <span className="muted"> · {c.detail}</span>}
+                  </dd>
+                </div>
+              ))}
+              <dt>XLM</dt>
+              <dd>{r.xlm.spendable ?? '—'} gastables de {r.xlm.balance ?? '—'}; necesita {r.xlm.required ?? '—'}</dd>
+              <dt>Leído</dt>
+              <dd>
+                {r.checkedAt ? fmtDateTime(r.checkedAt) : 'Stellar no respondió'} ·{' '}
+                <a href={`${explorerBase(network)}/account/${user.stellarAddress}`} target="_blank" rel="noreferrer">Stellar Expert ↗</a>
+              </dd>
+            </dl>
+            <p className="muted pad">Sin un monto concreto no se garantiza que pueda cubrir cualquier importe.</p>
+          </div>
+        )}
+      </Loader>
+    </Panel>
   );
 }
 
