@@ -18,6 +18,8 @@ export interface Me {
   email: string;
   /** MVP: permisos fijos de consulta y notas. */
   permissions: Array<'read' | 'notes'>;
+  /** T7: la red de esta consola, la del backend que la atiende. No se elige. */
+  network: Network;
 }
 
 // ── Personas ───────────────────────────────────────────────────────────────
@@ -51,8 +53,27 @@ export interface UserSummary {
 }
 
 export interface KycState {
+  /** `level`: nivel vigente; `status`: el último trámite, que puede ir aparte. */
   didit: { level: number | null; status: string | null; verifiedAt: string | null };
   etherfuse: { status: string | null; updatedAt: string | null };
+  /** Identidad verificada: nivel de Didit vigente mayor que 0. Etherfuse no cuenta. */
+  verified: boolean;
+  /** Cuándo vence el nivel vigente. */
+  validUntil: string | null;
+  /** Lo que se exige para ser agente. */
+  agent: { requiredLevel: number; meetsLevel: boolean };
+}
+
+/** Disputa abierta de una operación donde la persona es compradora o vendedora. */
+export interface OpenDispute {
+  id: string;
+  tradeId: string;
+  network: Network;
+  reason: string | null;
+  openedAt: string;
+  role: 'buyer' | 'seller';
+  /** La abrió esta persona; null si no se sabe. */
+  openedByThisPerson: boolean | null;
 }
 
 export interface UserDetail extends UserSummary {
@@ -70,6 +91,8 @@ export interface UserDetail extends UserSummary {
   tradeCount: Record<Network, number>;
   /** Operaciones que requieren atención, por red. */
   attention: Record<Network, number>;
+  /** Disputas abiertas, de las dos redes. */
+  openDisputes: OpenDispute[];
 }
 
 export interface SearchResult {
@@ -123,11 +146,33 @@ export interface TradeSummary {
   createdAt: string;
 }
 
+export type TxKind = 'lock' | 'release' | 'refund' | 'decline' | 'report';
+
+/**
+ * Una transacción de la operación. `source` es de dónde salió el hash, aparte
+ * de `chain.source` (de dónde salió el estado). Con solo el evento del
+ * contrato no hay hora (`at` null) y se dice el ledger.
+ */
+export interface TxLink {
+  kind: TxKind;
+  hash: string;
+  at: string | null;
+  ledger: number | null;
+  source: 'db' | 'event' | 'both';
+}
+
+/** Una transacción que debería estar y no tiene hash, y por qué. */
+export interface TxGap {
+  kind: TxKind;
+  reason: 'missing' | 'conflict' | 'ambiguous';
+}
+
 export interface TradeDetail extends TradeSummary {
   contractId: string | null;
   /** Funciones del contrato de esta operación: no todas las instancias son iguales. */
   capabilities: { decline: boolean; reportPaid: boolean };
-  txs: Array<{ kind: 'lock' | 'release' | 'refund' | 'decline' | 'report'; hash: string; at: string }>;
+  txs: TxLink[];
+  txGaps: TxGap[];
   cashHandoff: { at: string } | null;
   claim: { status: string; at: string } | null;
   /** Constancia en cadena (report_paid) y hasta qué ledger protege. */

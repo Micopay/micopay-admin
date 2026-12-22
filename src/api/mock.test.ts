@@ -2,6 +2,10 @@ import { describe, expect, it } from 'vitest';
 import { mockApi } from './mock';
 
 describe('datos sintéticos', () => {
+  it('la sesión dice la red de la consola (T7)', async () => {
+    expect((await mockApi.me()).network).toBe('public');
+  });
+
   it('nunca mezclan redes en la lista de operaciones', async () => {
     for (const network of ['public', 'testnet'] as const) {
       const page = await mockApi.listTrades({ network, filter: 'all' });

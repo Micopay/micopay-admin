@@ -3,16 +3,20 @@ import { Link, useParams } from 'react-router-dom';
 import { api, type TradeDetail, type TradeFilter } from '../api';
 import { Dot, Loader, Panel, Segmented, TradeState, TradeTable } from '../components/ui';
 import { chainLabel, explorerBase, flowLabel, fmtAgo, fmtAmount, fmtDateTime, networkLabel, short, statusLabel } from '../lib/format';
-import { useAsync, useNetwork, useWithNetwork } from '../lib/hooks';
+import { useAsync, useNetwork } from '../lib/hooks';
 
 export function OperationsPage() {
-  const [network] = useNetwork();
+  const network = useNetwork();
   const [filter, setFilter] = useState<TradeFilter>('all');
   const [unverified, setUnverified] = useState(false);
   const scope = unverified ? 'unverified' : network;
   const trades = useAsync(() => api.listTrades({ network: scope, filter }), [scope, filter]);
-  const orphans = useAsync(() => api.listTrades({ network: 'unverified', filter: 'all' }), []);
-  const orphanCount = orphans.status === 'ok' ? orphans.data.items.length : 0;
+  // Las antiguas sin red solo existen en mainnet; testnet ni las pide.
+  const orphans = useAsync(
+    () => (network === 'public' ? api.listTrades({ network: 'unverified', filter: 'all' }) : Promise.resolve(null)),
+    [network],
+  );
+  const orphanCount = orphans.status === 'ok' && orphans.data ? orphans.data.items.length : 0;
 
   return (
     <>
@@ -52,10 +56,15 @@ export function OperationPage() {
 }
 
 const txLabel = { lock: 'Bloqueo', release: 'Liberación', refund: 'Reembolso', decline: 'Rechazo', report: 'Constancia de efectivo' } as const;
+const sourceText = { db: 'registrada por la app', event: 'vista en el evento del contrato', both: 'app y evento del contrato' } as const;
+const gapText = {
+  missing: 'Sin hash: ninguna fuente lo tiene',
+  conflict: 'Sin hash: la app y el contrato no coinciden',
+  ambiguous: 'Sin hash: el evento no es claramente de esta operación',
+} as const;
 const causeText = { decline: 'El agente o cliente la rechazó', timeout: 'Venció el plazo', unknown: 'Causa desconocida' } as const;
 
 function Operation({ trade }: { trade: TradeDetail }) {
-  const withNet = useWithNetwork();
   const net = trade.network;
   return (
     <div className="stack">
@@ -65,10 +74,10 @@ function Operation({ trade }: { trade: TradeDetail }) {
           {flowLabel[trade.flow]} de {fmtAmount(trade.amount, trade.asset)}
         </h1>
         <p className="muted">
-          Cliente <Link to={withNet(`/personas/${trade.client.id}`)}>@{trade.client.username}</Link>
+          Cliente <Link to={`/personas/${trade.client.id}`}>@{trade.client.username}</Link>
           {trade.agent && (
             <>
-              {' '}· Agente <Link to={withNet(`/personas/${trade.agent.id}`)}>@{trade.agent.username}</Link>
+              {' '}· Agente <Link to={`/personas/${trade.agent.id}`}>@{trade.agent.username}</Link>
             </>
           )}{' '}
           · {fmtDateTime(trade.createdAt)}
@@ -118,7 +127,7 @@ function Operation({ trade }: { trade: TradeDetail }) {
       </div>
 
       <Panel title="Movimientos en Stellar">
-        {trade.txs.length === 0 ? (
+        {trade.txs.length === 0 && trade.txGaps.length === 0 ? (
           <p className="muted pad">Sin transacciones registradas.</p>
         ) : (
           <table className="table">
@@ -131,7 +140,18 @@ function Operation({ trade }: { trade: TradeDetail }) {
                       <a href={`${explorerBase(net)}/tx/${tx.hash}`} target="_blank" rel="noreferrer">{short(tx.hash, 8)} ↗</a>
                     ) : short(tx.hash, 8)}
                   </td>
-                  <td className="muted">{fmtDateTime(tx.at)}</td>
+                  <td className="muted">
+                    {tx.at ? fmtDateTime(tx.at) : `ledger ${tx.ledger}`}
+                    <small> · {sourceText[tx.source]}</small>
+                  </td>
+                </tr>
+              ))}
+              {trade.txGaps.map((g) => (
+                <tr key={`gap-${g.kind}`}>
+                  <td className="strong">{txLabel[g.kind]}</td>
+                  <td colSpan={2}>
+                    <span className="status"><Dot tone={g.reason === 'missing' ? 'warn' : 'bad'} />{gapText[g.reason]}</span>
+                  </td>
                 </tr>
               ))}
             </tbody>

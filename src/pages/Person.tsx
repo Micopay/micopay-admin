@@ -1,9 +1,9 @@
 import { useState, type FormEvent } from 'react';
-import { useParams } from 'react-router-dom';
-import { api, type Network, type TradeFilter, type UserDetail } from '../api';
-import { Dot, Empty, Loader, Panel, Segmented, TradeTable, verdictTone } from '../components/ui';
-import { explorerBase, fmtDate, fmtDateTime } from '../lib/format';
-import { useAsync, useNetwork } from '../lib/hooks';
+import { Link, useParams } from 'react-router-dom';
+import { api, type AgentReadiness, type Network, type TradeFilter, type UserDetail } from '../api';
+import { Dot, Empty, Loader, Panel, Segmented, TradeTable, VerdictBadge, verdictTone } from '../components/ui';
+import { explorerBase, flowLabel, fmtDate, fmtDateTime, fmtDateYear } from '../lib/format';
+import { useAsync, useNetwork, type AsyncState } from '../lib/hooks';
 import { Copy } from '../components/Copy';
 import { accountText, PhoneText, providerText } from './People';
 
@@ -17,11 +17,17 @@ export function PersonPage() {
 }
 
 function Person({ user }: { user: UserDetail }) {
-  const [network] = useNetwork();
+  const network = useNetwork();
   const [filter, setFilter] = useState<TradeFilter>('all');
   const isAgent = user.providerStatus !== 'none';
   const name = user.displayName ?? `@${user.username}`;
   const trades = useAsync(() => api.listUserTrades(user.id, { network, filter }), [user.id, network, filter]);
+  // Una sola lectura de Horizon para la tira de respuestas y el panel del veredicto.
+  const isActiveAgent = user.providerStatus === 'active';
+  const readiness = useAsync(
+    () => (isActiveAgent ? api.getReadiness(user.id, network) : Promise.resolve(null)),
+    [user.id, network, isActiveAgent],
+  );
 
   return (
     <div className="stack">
@@ -41,7 +47,11 @@ function Person({ user }: { user: UserDetail }) {
         </a>
       </div>
 
-      <AnswerStrip user={user} network={network} />
+      <AnswerStrip user={user} network={network} readiness={readiness} />
+
+      {isActiveAgent && <ReadinessPanel user={user} network={network} readiness={readiness} />}
+
+      <OpenDisputes user={user} network={network} />
 
       <div className="grid-2">
         <Panel
@@ -85,12 +95,17 @@ function Person({ user }: { user: UserDetail }) {
           </dd>
           <dt>Didit</dt>
           <dd>
-            {user.kyc.didit.level !== null ? `Nivel ${user.kyc.didit.level} · ${user.kyc.didit.status} · ${fmtDate(user.kyc.didit.verifiedAt)}` : 'Sin verificar'}
+            <DiditText user={user} />
           </dd>
           <dt>Etherfuse</dt>
           <dd>{user.kyc.etherfuse.status ? `${user.kyc.etherfuse.status} · ${fmtDate(user.kyc.etherfuse.updatedAt)}` : 'Sin verificar'}</dd>
           {isAgent && (
             <>
+              <dt>Nivel para agente</dt>
+              <dd>
+                Exige nivel {user.kyc.agent.requiredLevel} ·{' '}
+                {user.kyc.agent.meetsLevel ? 'lo cumple' : <strong className="error">no lo cumple</strong>}
+              </dd>
               <dt>Zona</dt>
               <dd>{user.provider.areaLabel ?? '—'}</dd>
               <dt>Disponibilidad</dt>
@@ -107,12 +122,8 @@ function Person({ user }: { user: UserDetail }) {
 }
 
 /** Las tres preguntas que soporte se hace primero. */
-function AnswerStrip({ user, network }: { user: UserDetail; network: Network }) {
+function AnswerStrip({ user, network, readiness }: { user: UserDetail; network: Network; readiness: AsyncState<AgentReadiness | null> }) {
   const isAgent = user.providerStatus === 'active';
-  const readiness = useAsync(
-    () => (isAgent ? api.getReadiness(user.id, network) : Promise.resolve(null)),
-    [user.id, network, isAgent],
-  );
   const acc = accountText(user.account);
   const attention = user.attention[network];
 
@@ -133,14 +144,17 @@ function AnswerStrip({ user, network }: { user: UserDetail; network: Network }) 
   } else {
     const r = readiness.data;
     const blocked = Object.entries(r.perFlow).find(([, f]) => f.verdict !== 'ready');
+    const reason = blocked?.[1].reason ?? null;
+    // Si el motivo repite el titular, se dice qué falta (p. ej. el nivel exigido).
+    const failing = r.checks.find((c) => c.ok === false)?.detail ?? null;
     canOperate = (
       <Answer label="¿Puede operar?" tone={verdictTone(r.verdict)} value={r.headline}
-        detail={r.action ? `Qué debe hacer: ${r.action}.` : blocked?.[1].reason ?? null} />
+        detail={r.action ? `Qué debe hacer: ${r.action}.` : reason !== r.headline ? reason : failing} />
     );
   }
 
   const accountDetail = [
-    user.kyc.didit.level !== null || user.kyc.etherfuse.status ? 'Identidad verificada.' : 'Identidad sin verificar.',
+    user.kyc.verified ? 'Identidad verificada.' : 'Identidad sin verificar.',
     user.provider.pausedUntil ? `Pausó su disponibilidad hasta el ${fmtDate(user.provider.pausedUntil)}.` : null,
   ].filter(Boolean).join(' ');
 
@@ -151,6 +165,101 @@ function AnswerStrip({ user, network }: { user: UserDetail; network: Network }) 
       <Answer label="Por atender" tone={attention > 0 ? 'bad' : 'ok'} value={attention > 0 ? `${attention} operación${attention > 1 ? 'es' : ''}` : 'Nada'}
         detail={attention > 0 ? 'Filtra «Por atender» para verlas.' : null} />
     </div>
+  );
+}
+
+/**
+ * Veredicto completo del agente en la red elegida: cada revisión (cuenta,
+ * identidad, alta y wallet), el resultado por flujo, la hora de la lectura y la
+ * wallet en Stellar Expert. Poder operar y estar disponible van por separado.
+ */
+function ReadinessPanel({ user, network, readiness }: { user: UserDetail; network: Network; readiness: AsyncState<AgentReadiness | null> }) {
+  return (
+    <Panel title="Veredicto de agente">
+      <Loader state={readiness}>
+        {(r) => !r ? <Empty>Sin veredicto.</Empty> : (
+          <div>
+            <p className="pad">
+              <VerdictBadge verdict={r.verdict} text={r.headline} />
+              {' · '}{user.provider.available ? 'Disponible' : 'En pausa'}
+              {r.action && <> · <strong>Qué debe hacer:</strong> {r.action}</>}
+            </p>
+            <dl className="facts">
+              {(Object.keys(flowLabel) as Array<keyof typeof flowLabel>).map((f) => (
+                <div key={f} style={{ display: 'contents' }}>
+                  <dt>{flowLabel[f]}</dt>
+                  <dd>
+                    <VerdictBadge verdict={r.perFlow[f].verdict} />
+                    {r.perFlow[f].reason && <span className="muted"> · {r.perFlow[f].reason}</span>}
+                  </dd>
+                </div>
+              ))}
+              {r.checks.map((c) => (
+                <div key={c.key} style={{ display: 'contents' }}>
+                  <dt>{c.label}</dt>
+                  <dd>
+                    <span className="status">
+                      <Dot tone={c.ok === null ? 'warn' : c.ok ? 'ok' : 'bad'} />
+                      {c.ok === null ? 'Sin leer' : c.ok ? 'Sí' : 'No'}
+                    </span>
+                    {c.detail && <span className="muted"> · {c.detail}</span>}
+                  </dd>
+                </div>
+              ))}
+              <dt>XLM</dt>
+              <dd>{r.xlm.spendable ?? '—'} gastables de {r.xlm.balance ?? '—'}; necesita {r.xlm.required ?? '—'}</dd>
+              <dt>Leído</dt>
+              <dd>
+                {r.checkedAt ? fmtDateTime(r.checkedAt) : 'Stellar no respondió'} ·{' '}
+                <a href={`${explorerBase(network)}/account/${user.stellarAddress}`} target="_blank" rel="noreferrer">Stellar Expert ↗</a>
+              </dd>
+            </dl>
+            <p className="muted pad">Sin un monto concreto no se garantiza que pueda cubrir cualquier importe.</p>
+          </div>
+        )}
+      </Loader>
+    </Panel>
+  );
+}
+
+/** Nivel vigente y, aparte, el último trámite si es otro. */
+function DiditText({ user }: { user: UserDetail }) {
+  const { didit, verified, validUntil } = user.kyc;
+  const current = verified ? `Nivel ${didit.level} vigente hasta el ${fmtDateYear(validUntil)}` : 'Sin nivel vigente';
+  const lastIsOther = didit.status !== null && !(verified && didit.status === 'approved');
+  return (
+    <>
+      {current}
+      {lastIsOther && <span className="muted"> · último trámite: {didit.status}</span>}
+    </>
+  );
+}
+
+/** Disputas abiertas de la red elegida, donde la persona es compradora o vendedora. */
+function OpenDisputes({ user, network }: { user: UserDetail; network: Network }) {
+  const here = user.openDisputes.filter((d) => d.network === network);
+  const elsewhere = user.openDisputes.length - here.length;
+  const other = network === 'testnet' ? 'mainnet' : 'testnet';
+  return (
+    <Panel title={`Disputas abiertas (${here.length})`}>
+      {here.length === 0 ? (
+        <Empty>Sin disputas abiertas en {network === 'testnet' ? 'testnet' : 'mainnet'}.</Empty>
+      ) : (
+        <ul className="notes">
+          {here.map((d) => (
+            <li key={d.id}>
+              <Link to={`/operaciones/${d.tradeId}`} className="strong">{d.reason ?? 'Disputa abierta'}</Link>
+              <small>
+                {d.role === 'buyer' ? 'Es quien compra' : 'Es quien vende'} ·{' '}
+                {d.openedByThisPerson === null ? 'no se sabe quién la abrió' : d.openedByThisPerson ? 'la abrió esta persona' : 'la abrió la otra parte'} ·{' '}
+                {fmtDateTime(d.openedAt)}
+              </small>
+            </li>
+          ))}
+        </ul>
+      )}
+      {elsewhere > 0 && <p className="muted pad">Tiene {elsewhere} más en {other}.</p>}
+    </Panel>
   );
 }
 

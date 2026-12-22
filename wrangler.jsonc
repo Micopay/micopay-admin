@@ -12,5 +12,20 @@
   // Solo el hostname protegido por Access: sin workers.dev ni URLs de vista previa.
   "workers_dev": false,
   "preview_urls": false,
-  "routes": [{ "pattern": "admin.micopay.com.mx", "custom_domain": true }]
+  "routes": [{ "pattern": "admin.micopay.com.mx", "custom_domain": true }],
+  // Backend al que reenvía /api/admin (worker/index.js solo acepta mainnet o
+  // testnet). `vars` no se hereda: cada entorno pone el suyo.
+  "vars": { "API_ORIGIN": "https://api.micopay.app" },
+  "env": {
+    // Consola de testnet (T7): `wrangler deploy --env testnet` publica el
+    // Worker micopay-admin-testnet en su propio hostname, con su propia
+    // aplicación de Access. Las `routes` se repiten aquí porque se heredarían
+    // y apuntarían a admin.micopay.com.mx.
+    "testnet": {
+      "workers_dev": false,
+      "preview_urls": false,
+      "routes": [{ "pattern": "admin-testnet.micopay.com.mx", "custom_domain": true }],
+      "vars": { "API_ORIGIN": "https://api-testnet.micopay.app" }
+    }
+  }
 }

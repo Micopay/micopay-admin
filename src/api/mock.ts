@@ -7,10 +7,12 @@ import type {
   AgentMapPoint,
   AgentReadiness,
   CaseItem,
+  Me,
   Network,
   Note,
   TradeDetail,
   TradeSummary,
+  TxLink,
   UserDetail,
 } from './types';
 
@@ -26,13 +28,16 @@ interface MockUser extends UserDetail {
   readiness: Record<Network, AgentReadiness> | null;
 }
 
-function readiness(network: Network, kind: 'ready' | 'no_trustline' | 'no_xlm' | 'rpc_down' | 'banned'): AgentReadiness {
+function readiness(network: Network, kind: 'ready' | 'no_trustline' | 'no_xlm' | 'rpc_down' | 'banned' | 'kyc_expired'): AgentReadiness {
   const base = { network, checkedAt: day(30, 18), xlm: { balance: '12.5', spendable: '10.0', required: '2.1' } };
-  const checks = (trust: boolean | null, xlm: boolean | null) => [
+  const checks = (trust: boolean | null, xlm: boolean | null, kyc = true) => [
+    { key: 'micopay', label: 'Cuenta y alta en MicoPay', ok: kind !== 'banned', detail: kind === 'banned' ? 'Cuenta bloqueada' : null },
+    { key: 'kyc', label: 'Identidad vigente (nivel 1)', ok: kyc, detail: kyc ? null : 'Sin verificación de identidad vigente; se exige nivel 1' },
+    { key: 'profile', label: 'Zona y términos de agente', ok: true, detail: null },
     { key: 'account', label: 'Cuenta activa en la red', ok: xlm === null ? null : true, detail: null },
     { key: 'xlm', label: 'XLM para comisiones', ok: xlm, detail: xlm === false ? 'Tiene 0.8 XLM; necesita 2.1' : null },
     { key: 'trustline', label: 'USDC activado (emisor correcto)', ok: trust, detail: trust === false ? 'No tiene la línea de USDC' : null },
-    { key: 'authorized', label: 'Autorizado por el emisor', ok: trust, detail: null },
+    { key: 'authorized', label: 'Autorizado por el emisor', ok: trust === false ? null : trust, detail: null },
   ];
   switch (kind) {
     case 'ready':
@@ -48,6 +53,9 @@ function readiness(network: Network, kind: 'ready' | 'no_trustline' | 'no_xlm' |
     case 'banned':
       return { ...base, verdict: 'blocked', headline: 'Cuenta bloqueada', action: null, checks: checks(true, true),
         perFlow: { cashout: { verdict: 'blocked', reason: 'Cuenta bloqueada' }, deposit: { verdict: 'blocked', reason: 'Cuenta bloqueada' } } };
+    case 'kyc_expired':
+      return { ...base, verdict: 'blocked', headline: 'Identidad sin verificar o vencida', action: null, checks: checks(true, true, false),
+        perFlow: { cashout: { verdict: 'blocked', reason: 'Identidad sin verificar o vencida' }, deposit: { verdict: 'blocked', reason: 'Identidad sin verificar o vencida' } } };
     case 'rpc_down':
       return { ...base, verdict: 'unverifiable', headline: 'No verificable', action: null, checkedAt: null,
         xlm: { balance: null, spendable: null, required: '2.1' }, checks: checks(null, null),
@@ -68,9 +76,11 @@ function user(p: Partial<MockUser> & Pick<MockUser, 'id' | 'username'>): MockUse
     createdAt: day(1),
     stellarAddress: fakeG(p.username),
     provider: { available: null, pausedUntil: null, areaLabel: null, pendingRequirements: [] },
-    kyc: { didit: { level: 1, status: 'approved', verifiedAt: day(2) }, etherfuse: { status: null, updatedAt: null } },
+    kyc: { didit: { level: 1, status: 'approved', verifiedAt: day(2) }, etherfuse: { status: null, updatedAt: null },
+      verified: true, validUntil: '2027-11-02T00:00:00.000Z', agent: { requiredLevel: 1, meetsLevel: true } },
     tradeCount: { public: 0, testnet: 0 },
     attention: { public: 0, testnet: 0 },
+    openDisputes: [],
     lat: null,
     lng: null,
     readiness: null,
@@ -93,11 +103,18 @@ const users: MockUser[] = [
     'Centro', true, { public: readiness('public', 'rpc_down'), testnet: readiness('testnet', 'no_trustline') }),
   agent({ id: 'u-cafe', username: 'cafe_tepoz', displayName: 'Café Tepoz', lat: null, lng: null },
     'Tepoztlán', true, { public: readiness('public', 'ready'), testnet: readiness('testnet', 'ready') }),
+  agent({ id: 'u-vencido', username: 'miscelanea_paty', displayName: 'Miscelánea Paty', lat: 19.402, lng: -99.098,
+    kyc: { didit: { level: null, status: 'approved', verifiedAt: null }, etherfuse: { status: null, updatedAt: null },
+      verified: false, validUntil: null, agent: { requiredLevel: 1, meetsLevel: false } } },
+    'Iztacalco', true, { public: readiness('public', 'kyc_expired'), testnet: readiness('testnet', 'kyc_expired') }),
   agent({ id: 'u-baneado', username: 'kiosco_norte', displayName: 'Kiosco Norte', account: { deleted: false, suspended: false, banned: true },
     lat: 19.487, lng: -99.128 }, 'Lindavista', false, { public: readiness('public', 'banned'), testnet: readiness('testnet', 'banned') }),
   user({ id: 'u-ana', username: 'ana_g', legalName: 'Ana García López', phone: '+52 55 4567 8901', phoneOnFile: true, email: 'ana@example.com',  kycSummary: 'Didit nivel 1 · Etherfuse aprobado',
-    kyc: { didit: { level: 1, status: 'approved', verifiedAt: day(4) }, etherfuse: { status: 'approved', updatedAt: day(6) } } }),
-  user({ id: 'u-mario', username: 'mario.r', kycSummary: 'Sin verificar', kyc: { didit: { level: null, status: null, verifiedAt: null }, etherfuse: { status: null, updatedAt: null } } }),
+    kyc: { didit: { level: 1, status: 'approved', verifiedAt: day(4) }, etherfuse: { status: 'approved', updatedAt: day(6) },
+      verified: true, validUntil: '2027-11-04T00:00:00.000Z', agent: { requiredLevel: 1, meetsLevel: true } },
+    openDisputes: [{ id: 'd-1', tradeId: 'tr-1001', network: 'public', reason: 'El agente no entregó el efectivo', openedAt: day(30, 17), role: 'buyer', openedByThisPerson: true }] }),
+  user({ id: 'u-mario', username: 'mario.r', kycSummary: 'Sin verificar', kyc: { didit: { level: null, status: null, verifiedAt: null }, etherfuse: { status: null, updatedAt: null },
+    verified: false, validUntil: null, agent: { requiredLevel: 1, meetsLevel: false } } }),
   user({ id: 'u-sofi', username: 'sofi_23', phoneOnFile: true,  account: { deleted: false, suspended: true, banned: false } }),
   user({ id: 'u-pend', username: 'tlapaleria_mx', displayName: 'Tlapalería MX', providerStatus: 'pending',
     provider: { available: null, pausedUntil: null, areaLabel: 'Iztapalapa', pendingRequirements: ['Aceptar términos de agente', 'Verificar identidad (Didit)'] } }),
@@ -114,6 +131,7 @@ const t = (p: Partial<T> & Pick<T, 'id' | 'network' | 'flow' | 'asset' | 'amount
   contractId: p.network ? fakeC(`${p.network}${p.asset}`) : null,
   capabilities: { decline: p.network !== null, reportPaid: p.network === 'public' && p.asset === 'XLM' },
   txs: [],
+  txGaps: [],
   cashHandoff: null,
   claim: null,
   paidReport: null,
@@ -123,33 +141,37 @@ const t = (p: Partial<T> & Pick<T, 'id' | 'network' | 'flow' | 'asset' | 'amount
   ...p,
 });
 
+const tx = (kind: TxLink['kind'], hash: string, at: string): TxLink => ({ kind, hash, at, ledger: null, source: 'db' });
+
 const synced = (state: 'Locked' | 'Released' | 'Refunded', at: string) => ({ state, source: 'event' as const, checkedAt: at, matches: true });
 
 const trades: T[] = [
   t({ id: 'tr-1001', network: 'public', flow: 'deposit', asset: 'USDC', amount: '25.00', status: 'locked', clientId: 'u-ana', agentId: 'u-lupita',
     createdAt: day(28), chain: { state: 'Refunded', source: 'rpc', checkedAt: day(30, 18), matches: false }, reviewReason: 'settlement_conflict',
-    refundCause: 'unknown', txs: [{ kind: 'lock', hash: fakeHash('a1'), at: day(28) }] }),
+    refundCause: 'unknown', txs: [tx('lock', fakeHash('a1'), day(28))] }),
   t({ id: 'tr-1002', network: 'public', flow: 'cashout', asset: 'XLM', amount: '500.00', status: 'completed', clientId: 'u-mario', agentId: 'u-lupita',
-    createdAt: day(27), chain: synced('Released', day(27, 13)), txs: [{ kind: 'lock', hash: fakeHash('b1'), at: day(27) }, { kind: 'release', hash: fakeHash('b2'), at: day(27, 13) }] }),
+    createdAt: day(27), chain: synced('Released', day(27, 13)), txs: [tx('lock', fakeHash('b1'), day(27)), { ...tx('release', fakeHash('b2'), day(27, 13)), ledger: 55100230, source: 'both' }] }),
   t({ id: 'tr-1003', network: 'public', flow: 'cashout', asset: 'USDC', amount: '40.00', status: 'completed', clientId: 'u-ana', agentId: 'u-lupita',
-    createdAt: day(25), chain: synced('Released', day(25, 14)), txs: [{ kind: 'lock', hash: fakeHash('c1'), at: day(25) }, { kind: 'release', hash: fakeHash('c2'), at: day(25, 14) }] }),
+    createdAt: day(25), chain: synced('Released', day(25, 14)), txs: [tx('lock', fakeHash('c1'), day(25)), tx('release', fakeHash('c2'), day(25, 14))] }),
   t({ id: 'tr-1004', network: 'public', flow: 'deposit', asset: 'USDC', amount: '15.00', status: 'refunded', clientId: 'u-sofi', agentId: 'u-lupita',
-    createdAt: day(21), chain: synced('Refunded', day(21, 16)), refundCause: 'decline', txs: [{ kind: 'lock', hash: fakeHash('d1'), at: day(21) }, { kind: 'decline', hash: fakeHash('d2'), at: day(21, 16) }] }),
+    createdAt: day(21), chain: synced('Refunded', day(21, 16)), refundCause: 'decline', txs: [tx('lock', fakeHash('d1'), day(21)), tx('decline', fakeHash('d2'), day(21, 16))] }),
   t({ id: 'tr-1005', network: 'public', flow: 'cashout', asset: 'XLM', amount: '300.00', status: 'revealing', clientId: 'u-mario', agentId: 'u-lupita',
     createdAt: day(30, 9), chain: synced('Locked', day(30, 9)), cashHandoff: { at: day(30, 10) },
     paidReport: { ledger: 55120400, protectedUntilLedger: 55137680 }, timeoutLedger: 55125000,
-    txs: [{ kind: 'lock', hash: fakeHash('e1'), at: day(30, 9) }, { kind: 'report', hash: fakeHash('e2'), at: day(30, 10) }] }),
+    txs: [tx('lock', fakeHash('e1'), day(30, 9)), tx('report', fakeHash('e2'), day(30, 10))] }),
   t({ id: 'tr-1006', network: 'public', flow: 'cashout', asset: 'XLM', amount: '120.00', status: 'locked', clientId: 'u-ana', agentId: 'u-donbeto',
     createdAt: day(29), chain: synced('Locked', day(29)), claim: { status: 'open', at: day(29, 15) }, timeoutLedger: 55110000 }),
   t({ id: 'tr-1007', network: 'public', flow: 'deposit', asset: 'XLM', amount: '200.00', status: 'completed', clientId: 'u-mario', agentId: 'u-donbeto',
-    createdAt: day(26), chain: synced('Released', day(26, 13)) }),
+    createdAt: day(26), chain: synced('Released', day(26, 13)),
+    txGaps: [{ kind: 'lock', reason: 'missing' }, { kind: 'release', reason: 'conflict' }] }),
   t({ id: 'tr-1008', network: 'public', flow: 'deposit', asset: 'USDC', amount: '10.00', status: 'pending', clientId: 'u-ana', agentId: 'u-papeleria', createdAt: day(30, 11) }),
   t({ id: 'tr-2001', network: 'testnet', flow: 'cashout', asset: 'USDC', amount: '50.00', status: 'completed', clientId: 'u-ana', agentId: 'u-lupita',
-    createdAt: day(5), chain: synced('Released', day(5, 13)), txs: [{ kind: 'release', hash: fakeHash('f1'), at: day(5, 13) }] }),
+    createdAt: day(5), chain: synced('Released', day(5, 13)), txs: [tx('release', fakeHash('f1'), day(5, 13))] }),
   t({ id: 'tr-2002', network: 'testnet', flow: 'deposit', asset: 'XLM', amount: '100.00', status: 'refunded', clientId: 'u-mario', agentId: 'u-farmacia',
-    createdAt: day(4), chain: synced('Refunded', day(4, 20)), refundCause: 'timeout', txs: [{ kind: 'refund', hash: fakeHash('g1'), at: day(4, 20) }] }),
+    createdAt: day(4), chain: synced('Refunded', day(4, 20)), refundCause: 'timeout', txs: [tx('refund', fakeHash('g1'), day(4, 20))] }),
   t({ id: 'tr-2003', network: 'testnet', flow: 'cashout', asset: 'XLM', amount: '75.00', status: 'locked', clientId: 'u-sofi', agentId: 'u-donbeto',
-    createdAt: day(1), chain: { state: 'Locked', source: 'rpc', checkedAt: day(30, 18), matches: true } }),
+    createdAt: day(1), chain: { state: 'Locked', source: 'rpc', checkedAt: day(30, 18), matches: true },
+    txs: [{ kind: 'lock', hash: fakeHash('h1'), at: null, ledger: 1204551, source: 'event' }] }),
   t({ id: 'tr-0901', network: null, flow: 'cashout', asset: 'XLM', amount: '60.00', status: 'cancelled', clientId: 'u-mario', agentId: 'u-lupita',
     createdAt: '2026-09-12T15:00:00.000Z' }),
   t({ id: 'tr-0902', network: null, flow: 'deposit', asset: 'XLM', amount: '30.00', status: 'locked', clientId: 'u-ana', agentId: 'u-donbeto',
@@ -157,7 +179,7 @@ const trades: T[] = [
 ];
 
 const toSummary = (x: T): TradeSummary => {
-  const { clientId, agentId, contractId: _c, capabilities: _cap, txs: _t, cashHandoff: _h, claim: _cl, paidReport: _p,
+  const { clientId, agentId, contractId: _c, capabilities: _cap, txs: _t, txGaps: _g, cashHandoff: _h, claim: _cl, paidReport: _p,
     refundStartedAt: _r, refundCause: _rc, timeoutLedger: _tl, ...rest } = x;
   return { ...rest, client: ref(clientId), agent: agentId ? ref(agentId) : null };
 };
@@ -196,7 +218,11 @@ const cases: CaseItem[] = [
     summary: 'Disputa abierta por el cliente', since: day(2), ...caseBase },
 ];
 
-const me = { id: 's-eric', name: 'Eric', email: 'operador@example.com', permissions: ['read', 'notes'] as Array<'read' | 'notes'> };
+// Con VITE_MOCK_NETWORK=testnet el modo de prueba se ve como la consola de testnet.
+const me: Me = {
+  id: 's-eric', name: 'Eric', email: 'operador@example.com', permissions: ['read', 'notes'],
+  network: import.meta.env.VITE_MOCK_NETWORK === 'testnet' ? 'testnet' : 'public',
+};
 
 const notes: Note[] = [
   { id: 'n-1', userId: 'u-lupita', author: { id: 's-anna', name: 'Anna' }, createdAt: day(29, 17),
@@ -217,7 +243,7 @@ const delay = <V,>(v: V): Promise<V> => new Promise((r) => setTimeout(() => r(st
 const page = <V,>(items: V[]) => delay({ items, nextCursor: null });
 const strip = ({ lat: _a, lng: _b, readiness: _r, ...u }: MockUser): UserDetail => u;
 const summary = (u: MockUser) => {
-  const { email: _e, provider: _p, kyc: _k, tradeCount: _t, attention: _a, ...rest } = strip(u);
+  const { email: _e, provider: _p, kyc: _k, tradeCount: _t, attention: _a, openDisputes: _d, ...rest } = strip(u);
   return rest;
 };
 const digits = (x: string) => x.replace(/\D/g, '').slice(-10);

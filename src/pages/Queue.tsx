@@ -3,7 +3,7 @@ import { Link } from 'react-router-dom';
 import { api, type CaseItem, type CaseStatus, type CloseReason } from '../api';
 import { Dot, Empty, Loader, Panel, Segmented } from '../components/ui';
 import { caseLabel, fmtAgo, networkLabel } from '../lib/format';
-import { useAsync, useNetwork, useWithNetwork } from '../lib/hooks';
+import { useAsync, useNetwork } from '../lib/hooks';
 
 const reasonLabel: Record<CloseReason, string> = {
   resolved_with_person: 'Resuelto con la persona',
@@ -12,7 +12,7 @@ const reasonLabel: Record<CloseReason, string> = {
 };
 
 export function QueuePage() {
-  const [network] = useNetwork();
+  const network = useNetwork();
   const [status, setStatus] = useState<CaseStatus>('open');
   const cases = useAsync(() => api.listCases({ network, status }), [network, status]);
   return (
@@ -58,7 +58,6 @@ export function QueuePage() {
 }
 
 function CaseRow({ item: c, onChange }: { item: CaseItem; onChange: () => void }) {
-  const withNet = useWithNetwork();
   const [closing, setClosing] = useState(false);
   const [reason, setReason] = useState<CloseReason>('resolved_with_person');
   const [note, setNote] = useState('');
@@ -89,10 +88,10 @@ function CaseRow({ item: c, onChange }: { item: CaseItem; onChange: () => void }
           </span>
         </td>
         <td>
-          <Link to={withNet(`/operaciones/${c.tradeId}`)}>{c.summary}</Link>
+          <Link to={`/operaciones/${c.tradeId}`}>{c.summary}</Link>
         </td>
         <td>
-          <Link to={withNet(`/personas/${c.user.id}`)}>@{c.user.username}</Link>
+          <Link to={`/personas/${c.user.id}`}>@{c.user.username}</Link>
         </td>
         <td className="muted">{fmtAgo(c.since)}</td>
         <td className="nowrap">
