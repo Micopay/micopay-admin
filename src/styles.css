@@ -38,6 +38,8 @@ button { font: inherit; cursor: pointer; }
 .net-label { font-weight: 800; text-transform: uppercase; letter-spacing: .04em; border: 3px solid var(--tinta); padding: 6px 12px; background: var(--blanco); }
 .is-testnet .net-label { background: var(--testnet); color: #fff; }
 .me { margin-left: auto; display: flex; align-items: center; gap: 10px; font-weight: 600; }
+.logout { border: 2px solid var(--tinta); padding: 4px 10px; background: var(--blanco); color: var(--tinta); font-weight: 700; text-decoration: none; }
+.logout:hover { background: var(--tinta); color: var(--blanco); }
 .avatar { width: 34px; height: 34px; background: var(--naranja); color: #fff; border: 2px solid var(--tinta); display: flex; align-items: center; justify-content: center; font-weight: 800; }
 .content { padding: 8px 32px 40px; }
 

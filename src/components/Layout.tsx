@@ -75,6 +75,13 @@ export function Layout() {
               {me.status === 'ok' ? me.data.name[0] : '·'}
             </span>
             {me.status === 'ok' ? me.data.name : me.status === 'error' ? 'Sin sesión' : '…'}
+            {/* Cloudflare Access cierra la sesión en /cdn-cgi/access/logout del
+                propio dominio; la siguiente visita vuelve a pedir el inicio. */}
+            {apiMode === 'http' && (
+              <a className="logout" href="/cdn-cgi/access/logout">
+                Cerrar sesión
+              </a>
+            )}
           </div>
         </header>
         <main className="content">
