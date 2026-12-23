@@ -4,6 +4,12 @@ import { api, apiMode } from '../api';
 import { pendingSections } from '../api/client';
 import { networkLabel } from '../lib/format';
 import { SessionContext, useAsync } from '../lib/hooks';
+import { Segmented } from './ui';
+
+const CONSOLE_BY_NETWORK = {
+  public: 'https://admin.micopay.com.mx/',
+  testnet: 'https://admin-testnet.micopay.com.mx/',
+} as const;
 
 export function Layout() {
   const navigate = useNavigate();
@@ -49,7 +55,21 @@ export function Layout() {
               onChange={(e) => setQ(e.target.value)}
             />
           </form>
-          {network && <span className="net-label" title="La red de esta consola. La otra red tiene su propia consola.">{networkLabel(network)}</span>}
+          {network && (
+            <Segmented
+              label="Red"
+              value={network}
+              onChange={(next) => {
+                // Cada red tiene su consola y su backend: cambiar de red es ir
+                // al inicio de la otra, sin arrastrar búsquedas ni IDs.
+                if (next !== network) window.location.assign(CONSOLE_BY_NETWORK[next]);
+              }}
+              options={[
+                { value: 'public', label: networkLabel('public') },
+                { value: 'testnet', label: networkLabel('testnet') },
+              ]}
+            />
+          )}
           <div className="me">
             <span className="avatar" aria-hidden="true">
               {me.status === 'ok' ? me.data.name[0] : '·'}
